@@ -1,0 +1,160 @@
+class_name Hero
+extends CharacterBody3D
+## T01 third-person hero: camera-relative movement, jump, dodge. Reads only InputCommand.
+
+const PLAYER_DATA_PATH: String = "res://data/player.json"
+
+var camera_yaw: float = 0.0
+
+var _movement: Dictionary = {}
+var _command: InputCommand = InputCommand.new()
+var _dodge_direction: Vector3 = Vector3.ZERO
+var _dodge_time_left: float = 0.0
+var _dodge_cooldown_left: float = 0.0
+var _jump_buffer_left: float = 0.0
+var _coyote_left: float = 0.0
+
+
+func _ready() -> void:
+	_movement = _load_movement()
+	_build_body()
+	var spawn: Array = _movement["spawn_position"]
+	position = Vector3(float(spawn[0]), float(spawn[1]), float(spawn[2]))
+
+
+func apply_command(command: InputCommand) -> void:
+	_command = command
+
+
+func is_dodging() -> bool:
+	return _dodge_time_left > 0.0
+
+
+func is_invulnerable() -> bool:
+	return _dodge_time_left > 0.0
+
+
+func get_dodge_cooldown_left() -> float:
+	return _dodge_cooldown_left
+
+
+func _physics_process(delta: float) -> void:
+	if _movement.is_empty():
+		return
+	var on_floor: bool = is_on_floor()
+	_dodge_cooldown_left = maxf(0.0, _dodge_cooldown_left - delta)
+	if on_floor:
+		_coyote_left = float(_movement["coyote_time"])
+	else:
+		_coyote_left = maxf(0.0, _coyote_left - delta)
+	if _command.jump:
+		_jump_buffer_left = float(_movement["jump_buffer"])
+	else:
+		_jump_buffer_left = maxf(0.0, _jump_buffer_left - delta)
+
+	var wish: Vector3 = _wish_direction()
+	if _command.dodge and _dodge_cooldown_left <= 0.0 and _dodge_time_left <= 0.0:
+		_start_dodge(wish)
+
+	if _dodge_time_left > 0.0:
+		velocity.x = _dodge_direction.x * float(_movement["dodge_speed"])
+		velocity.z = _dodge_direction.z * float(_movement["dodge_speed"])
+		_dodge_time_left = maxf(0.0, _dodge_time_left - delta)
+	else:
+		var target: Vector3 = wish * float(_movement["move_speed"])
+		var rate: float = float(_movement["ground_acceleration"]) if on_floor else float(_movement["air_acceleration"])
+		if on_floor and wish.is_zero_approx():
+			rate = float(_movement["friction"])
+		velocity.x = move_toward(velocity.x, target.x, rate * delta)
+		velocity.z = move_toward(velocity.z, target.z, rate * delta)
+
+	if not on_floor:
+		velocity.y -= float(_movement["gravity"]) * delta
+	if _jump_buffer_left > 0.0 and _coyote_left > 0.0 and _dodge_time_left <= 0.0:
+		velocity.y = float(_movement["jump_velocity"])
+		_jump_buffer_left = 0.0
+		_coyote_left = 0.0
+
+	move_and_slide()
+
+	var facing: Vector3 = _dodge_direction if _dodge_time_left > 0.0 else wish
+	if not facing.is_zero_approx():
+		var target_yaw: float = atan2(-facing.x, -facing.z)
+		rotation.y = lerp_angle(rotation.y, target_yaw, clampf(float(_movement["turn_speed"]) * delta, 0.0, 1.0))
+	_command = InputCommand.new()
+
+
+func _wish_direction() -> Vector3:
+	var move: Vector2 = _command.move.limit_length(1.0)
+	if move.is_zero_approx():
+		return Vector3.ZERO
+	var forward := Vector3(-sin(camera_yaw), 0.0, -cos(camera_yaw))
+	var right := Vector3(cos(camera_yaw), 0.0, -sin(camera_yaw))
+	return right * move.x + forward * move.y
+
+
+func _start_dodge(wish: Vector3) -> void:
+	var direction: Vector3 = wish
+	if direction.is_zero_approx():
+		direction = -global_transform.basis.z
+		direction.y = 0.0
+		direction = direction.normalized()
+	_dodge_direction = direction
+	_dodge_time_left = float(_movement["dodge_duration"])
+	_dodge_cooldown_left = float(_movement["dodge_cooldown"])
+
+
+func _build_body() -> void:
+	if _movement.is_empty():
+		return
+	var radius: float = float(_movement["body_radius"])
+	var height: float = float(_movement["body_height"])
+
+	var collision := CollisionShape3D.new()
+	collision.name = "Collision"
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = radius
+	capsule.height = height
+	collision.shape = capsule
+	collision.position = Vector3(0.0, height * 0.5, 0.0)
+	add_child(collision)
+
+	var visual := Node3D.new()
+	visual.name = "Visual"
+	add_child(visual)
+
+	var mesh_instance := MeshInstance3D.new()
+	mesh_instance.name = "Body"
+	var mesh := CapsuleMesh.new()
+	mesh.radius = radius
+	mesh.height = height
+	mesh_instance.mesh = mesh
+	mesh_instance.position = Vector3(0.0, height * 0.5, 0.0)
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color.from_string(String(_movement["body_color"]), Color.MAGENTA)
+	mesh_instance.material_override = material
+	visual.add_child(mesh_instance)
+
+	var visor := MeshInstance3D.new()
+	visor.name = "Visor"
+	var visor_mesh := BoxMesh.new()
+	visor_mesh.size = _vec3(_movement["visor_size"])
+	visor.mesh = visor_mesh
+	visor.position = _vec3(_movement["visor_position"])
+	var visor_material := StandardMaterial3D.new()
+	visor_material.albedo_color = Color.from_string(String(_movement["visor_color"]), Color.MAGENTA)
+	visor.material_override = visor_material
+	visual.add_child(visor)
+
+
+func _load_movement() -> Dictionary:
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(PLAYER_DATA_PATH))
+	if parsed is Dictionary and parsed.get("movement") is Dictionary:
+		return parsed["movement"]
+	push_error("hero: failed to parse movement data in " + PLAYER_DATA_PATH)
+	return {}
+
+
+func _vec3(value: Variant) -> Vector3:
+	var array: Array = value
+	return Vector3(float(array[0]), float(array[1]), float(array[2]))

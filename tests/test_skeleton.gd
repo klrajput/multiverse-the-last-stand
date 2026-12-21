@@ -1,5 +1,5 @@
 extends "res://tests/suite.gd"
-## T00 checks: project settings, input map, arena data, boot scene builds.
+## T00/T01 checks: project settings, input map, arena data, boot scene builds.
 
 const REQUIRED_ACTIONS: Array[String] = [
 	"move_forward", "move_back", "move_left", "move_right",
@@ -25,7 +25,7 @@ func test_arena_data() -> void:
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/arena.json"))
 	check(parsed is Dictionary, "data/arena.json parses to a dictionary")
 	if parsed is Dictionary:
-		for key in ["size", "grid_spacing", "camera_position", "camera_target"]:
+		for key in ["size", "grid_spacing", "camera_position", "camera_target", "obstacles"]:
 			check(parsed.has(key), "data/arena.json has key: " + key)
 
 
@@ -35,13 +35,35 @@ func test_main_scene_builds() -> void:
 	if packed == null:
 		return
 	var main: Node = packed.instantiate()
-	Engine.get_main_loop().root.add_child(main)
-	await Engine.get_main_loop().process_frame
-	check(main.get_node_or_null("Arena/Floor") != null, "arena floor exists")
-	check(main.get_node_or_null("Arena/Grid") != null, "arena grid exists")
-	check(main.get_node_or_null("Arena/Border") != null, "arena border exists")
-	check(main.get_node_or_null("Camera") != null, "camera exists")
-	check(main.get_node_or_null("Environment") != null, "world environment exists")
-	var floor_body := main.get_node_or_null("Arena/Floor") as StaticBody3D
-	check(floor_body != null and floor_body.get_child_count() >= 2, "floor has collision and mesh")
+	_tree().root.add_child(main)
+	await _tree().process_frame
+	for path in ["Arena/Floor", "Arena/Grid", "Arena/Border", "Arena/Obstacles/WallWest", "Arena/Obstacles/BlockA", "Hero", "CameraRig", "CameraRig/Camera3D", "Environment", "KeyboardMouseProvider"]:
+		check(main.get_node_or_null(path) != null, "node exists: " + path)
+	var hero := main.get_node_or_null("Hero") as Hero
+	if hero != null:
+		for _i in 12:
+			await _tree().physics_frame
+		check(hero.is_on_floor(), "hero settles on the arena floor")
 	main.queue_free()
+	await _tree().process_frame
+
+
+func test_main_scene_moves_hero_from_input() -> void:
+	var packed: PackedScene = load("res://scenes/main.tscn")
+	var main: Node = packed.instantiate()
+	_tree().root.add_child(main)
+	for _i in 12:
+		await _tree().physics_frame
+	var hero := main.get_node_or_null("Hero") as Hero
+	check(hero != null, "hero exists for input wiring test")
+	if hero == null:
+		main.queue_free()
+		return
+	var start_z: float = hero.global_position.z
+	Input.action_press("move_forward")
+	for _i in 20:
+		await _tree().physics_frame
+	Input.action_release("move_forward")
+	check(hero.global_position.z < start_z - 0.5, "W key moves hero through main input wiring")
+	main.queue_free()
+	await _tree().process_frame

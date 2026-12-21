@@ -1,21 +1,22 @@
 # Status
-Task: T00 Skeleton — complete. Next: T01 Movement.
+Tasks: T00 Skeleton — complete. T01 Movement — complete. Next: T02 Combat core.
 
-## Done (T00)
-- Godot 4.8 project, mobile renderer, 1280x720, landscape, stretch canvas_items/expand.
-- Input map in project.godot: move_* (WASD + arrows), attack (LMB), ability_1 (Q), ability_2 (E), ultimate (R), jump (Space), dodge (Shift), pause (Esc).
-- Flat 40x40 test arena built in GDScript from data/arena.json (floor + collision, grid, border, light, camera).
-- Small main.tscn; boot logic in src/main.gd.
-- Test runner tests/run_tests.gd + tests/suite.gd + tests/test_skeleton.gd (4 tests: settings, input map, arena data, scene builds).
-- tools/screenshot.gd: saves viewport PNG after N frames.
-- ASSETS.md: no third-party assets used yet.
+## Done (T01)
+- InputCommand + KeyboardMouseProvider + TouchProvider (floating stick, right-drag look, buttons ATK/Q/E/R/JUMP/DODGE); tuning in data/input.json.
+- Hero CharacterBody3D: camera-relative movement, accel/friction, jump (0.15 s buffer, 0.1 s coyote), dodge (0.18 s i-frames, 0.9 s cooldown); tuning data/player.json.
+- ThirdPersonCamera: yaw/pitch, mouse capture on desktop (Esc toggles), raycast wall avoidance with 0.25 margin; camera tuning in data/player.json.
+- Arena: boundary walls + 2 blocks added to data/arena.json (camera collision targets).
+- main.gd selects touch provider on mobile/touchscreen, keyboard/mouse otherwise; polls once per physics tick and feeds camera + hero.
+- Tests: test_input.gd, test_movement.gd, test_camera.gd, test_skeleton.gd (15 total).
+- Screenshots: artifacts/t01_hero.png, artifacts/t01_touch.png (touch HUD preview).
 
 ## Verify
 - godot --headless --path . --import
 - godot --headless --path . --script tests/run_tests.gd
-- godot --path . --windowed --resolution 1280x720 --script tools/screenshot.gd -- --out=res://artifacts/t00_arena.png --frames=30
-- Play: cd multiverse-kit && godot --path .
+- godot --path . --windowed --resolution 1280x720   (Play)
 
 ## Known
-- Local Godot 4.8 is at ../.tools/Godot.app (wrapper ../.tools/bin/godot); not on system PATH.
-- Test runner awaits each test, so async tests work. Test base file is tests/suite.gd (not test_*.gd).
+- Local Godot 4.8: ../.tools/Godot.app, wrapper ../.tools/bin/godot (not on system PATH).
+- Touch HUD rendered and unit-tested on desktop; not yet run on a real Android device.
+- Touch attack/ability buttons emit InputCommand flags; no gameplay consumes them until T02/T03.
+- Hero is a placeholder capsule; real models/shaders are T08.

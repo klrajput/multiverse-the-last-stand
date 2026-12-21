@@ -13,3 +13,7 @@ func check(condition: bool, message: String) -> void:
 
 func check_eq(actual: Variant, expected: Variant, message: String) -> void:
 	check(actual == expected, "%s (expected %s, got %s)" % [message, str(expected), str(actual)])
+
+
+func _tree() -> SceneTree:
+	return Engine.get_main_loop() as SceneTree
