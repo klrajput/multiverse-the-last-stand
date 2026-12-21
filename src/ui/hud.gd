@@ -1,0 +1,182 @@
+class_name Hud
+extends CanvasLayer
+## Minimal T02 HUD: player + dummy health bars and floating damage numbers.
+
+const FEEL_DATA_PATH: String = "res://data/feel.json"
+const VOID: Color = Color(0.105882, 0.0588235, 0.231373, 1.0)
+const PAPER: Color = Color(0.968627, 0.956863, 1.0, 1.0)
+const VOLT: Color = Color(1.0, 0.898039, 0.0, 1.0)
+const TITAN: Color = Color(1.0, 0.419608, 0.101961, 1.0)
+const BAR_WIDTH: float = 280.0
+const BAR_MARGIN: float = 24.0
+const BAR_TOP: float = 40.0
+const BAR_HEIGHT: float = 26.0
+
+var _feel: Dictionary = {}
+var _hero: Hero
+var _dummy: TrainingDummy
+var _camera: Camera3D
+var _player_bar: ProgressBar
+var _dummy_bar: ProgressBar
+var _player_label: Label
+var _dummy_label: Label
+var _numbers: Array[Dictionary] = []
+
+
+func _ready() -> void:
+	layer = 5
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(FEEL_DATA_PATH))
+	if parsed is Dictionary:
+		_feel = parsed
+	_build()
+	EventBus.instance.damage_dealt.connect(_on_damage_dealt)
+
+
+func bind(hero: Hero, dummy: TrainingDummy, camera: Camera3D) -> void:
+	_hero = hero
+	_dummy = dummy
+	_camera = camera
+
+
+func get_bar_value(which: String) -> float:
+	if which == "player" and _player_bar != null:
+		return _player_bar.value
+	if which == "dummy" and _dummy_bar != null:
+		return _dummy_bar.value
+	return 0.0
+
+
+func _process(delta: float) -> void:
+	if _hero != null and is_instance_valid(_hero):
+		var hero_health: Health = _hero.get_health()
+		if hero_health != null:
+			_player_bar.max_value = hero_health.max_hp
+			_player_bar.value = hero_health.current_hp
+			_player_label.text = "HP %d / %d" % [ceili(hero_health.current_hp), ceili(hero_health.max_hp)]
+	if _dummy != null and is_instance_valid(_dummy):
+		var dummy_health: Health = _dummy.get_health()
+		if dummy_health != null:
+			_dummy_bar.max_value = dummy_health.max_hp
+			_dummy_bar.value = dummy_health.current_hp
+			if dummy_health.is_dead:
+				_dummy_label.text = "TRAINING DUMMY - RESPAWNING"
+			else:
+				_dummy_label.text = "TRAINING DUMMY %d / %d" % [ceili(dummy_health.current_hp), ceili(dummy_health.max_hp)]
+	_update_numbers(delta)
+
+
+func _on_damage_dealt(target: Node, amount: float, info: Dictionary) -> void:
+	if _camera == null or not is_instance_valid(_camera) or _feel.is_empty():
+		return
+	var world_position: Vector3 = Vector3.ZERO
+	if target is Node3D and is_instance_valid(target):
+		world_position = (target as Node3D).global_position + Vector3(0.0, 2.1, 0.0)
+	elif info.has("position"):
+		world_position = info["position"] + Vector3(0.0, 2.1, 0.0)
+	var label := Label.new()
+	label.text = str(int(round(amount)))
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.add_theme_font_size_override("font_size", int(_feel["damage_number_font_size"]))
+	label.add_theme_color_override("font_color", Color.from_string(String(_feel["damage_number_color"]), PAPER))
+	label.add_theme_color_override("font_outline_color", VOID)
+	label.add_theme_constant_override("outline_size", 8)
+	add_child(label)
+	_numbers.append({
+		"label": label,
+		"world_position": world_position,
+		"age": 0.0,
+		"lifetime": float(_feel["damage_number_lifetime"]),
+		"rise": float(_feel["damage_number_rise"]),
+	})
+
+
+func _update_numbers(delta: float) -> void:
+	if _camera == null or not is_instance_valid(_camera):
+		return
+	var index: int = _numbers.size() - 1
+	while index >= 0:
+		var entry: Dictionary = _numbers[index]
+		var age: float = float(entry["age"]) + delta
+		entry["age"] = age
+		var lifetime: float = float(entry["lifetime"])
+		if age >= lifetime:
+			(entry["label"] as Label).queue_free()
+			_numbers.remove_at(index)
+		else:
+			var t: float = age / lifetime
+			var world_position: Vector3 = entry["world_position"] + Vector3(0.0, float(entry["rise"]) * t, 0.0)
+			var screen_position: Vector2 = _camera.unproject_position(world_position)
+			var label: Label = entry["label"]
+			label.position = screen_position - Vector2(14.0, 20.0)
+			label.modulate.a = 1.0 - t * t
+		index -= 1
+
+
+func _build() -> void:
+	var root := Control.new()
+	root.name = "Root"
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(root)
+
+	_player_bar = _make_bar("PlayerBar", VOLT, false)
+	root.add_child(_player_bar)
+	_player_label = _make_label("PlayerLabel", "HP 100 / 100", false, 12.0)
+	root.add_child(_player_label)
+
+	_dummy_bar = _make_bar("DummyBar", TITAN, true)
+	root.add_child(_dummy_bar)
+	_dummy_label = _make_label("DummyLabel", "TRAINING DUMMY", true, 12.0)
+	root.add_child(_dummy_label)
+
+
+func _make_bar(node_name: String, fill_color: Color, right_anchored: bool) -> ProgressBar:
+	var bar := ProgressBar.new()
+	bar.name = node_name
+	bar.show_percentage = false
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if right_anchored:
+		bar.anchor_left = 1.0
+		bar.anchor_right = 1.0
+		bar.offset_left = -(BAR_WIDTH + BAR_MARGIN)
+		bar.offset_right = -BAR_MARGIN
+	else:
+		bar.offset_left = BAR_MARGIN
+		bar.offset_right = BAR_MARGIN + BAR_WIDTH
+	bar.offset_top = BAR_TOP
+	bar.offset_bottom = BAR_TOP + BAR_HEIGHT
+	bar.add_theme_stylebox_override("background", _box(VOID, PAPER, 2))
+	bar.add_theme_stylebox_override("fill", _box(fill_color, fill_color, 2))
+	return bar
+
+
+func _make_label(node_name: String, text: String, right_anchored: bool, top: float) -> Label:
+	var label := Label.new()
+	label.name = node_name
+	label.text = text
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.add_theme_color_override("font_color", PAPER)
+	label.add_theme_color_override("font_outline_color", VOID)
+	label.add_theme_constant_override("outline_size", 6)
+	label.add_theme_font_size_override("font_size", 18)
+	if right_anchored:
+		label.anchor_left = 1.0
+		label.anchor_right = 1.0
+		label.offset_left = -(BAR_WIDTH + BAR_MARGIN)
+		label.offset_right = -BAR_MARGIN
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	else:
+		label.offset_left = BAR_MARGIN
+		label.offset_right = BAR_MARGIN + BAR_WIDTH
+	label.offset_top = top
+	label.offset_bottom = top + 26.0
+	return label
+
+
+func _box(fill_color: Color, border_color: Color, border_width: int) -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = fill_color
+	box.border_color = border_color
+	box.set_border_width_all(border_width)
+	box.set_corner_radius_all(4)
+	return box

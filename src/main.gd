@@ -5,9 +5,12 @@ const ARENA_DATA_PATH: String = "res://data/arena.json"
 const PLAYER_DATA_PATH: String = "res://data/player.json"
 
 var _hero: Hero
+var _dummy: TrainingDummy
 var _camera_rig: ThirdPersonCamera
+var _hud: Hud
 var _keyboard_provider: KeyboardMouseProvider
 var _touch_provider: TouchProvider
+var _hitstop_end_ms: int = 0
 
 
 func _ready() -> void:
@@ -15,8 +18,11 @@ func _ready() -> void:
 	_build_environment(arena_data)
 	_build_arena(arena_data)
 	_build_hero()
+	_build_dummy()
 	_build_camera()
 	_build_input()
+	_build_hud()
+	EventBus.instance.damage_dealt.connect(_on_damage_dealt)
 
 
 func _physics_process(delta: float) -> void:
@@ -40,11 +46,41 @@ func _build_hero() -> void:
 	add_child(_hero)
 
 
+func _build_dummy() -> void:
+	_dummy = TrainingDummy.new()
+	_dummy.name = "TrainingDummy"
+	add_child(_dummy)
+
+
 func _build_camera() -> void:
 	_camera_rig = ThirdPersonCamera.new()
 	_camera_rig.name = "CameraRig"
 	add_child(_camera_rig)
 	_camera_rig.set_target(_hero)
+
+
+func _build_hud() -> void:
+	_hud = Hud.new()
+	_hud.name = "Hud"
+	add_child(_hud)
+	_hud.bind(_hero, _dummy, _camera_rig.get_camera())
+
+
+func _process(_delta: float) -> void:
+	if Engine.time_scale < 1.0 and Time.get_ticks_msec() >= _hitstop_end_ms:
+		Engine.time_scale = 1.0
+
+
+func _exit_tree() -> void:
+	Engine.time_scale = 1.0
+
+
+func _on_damage_dealt(_target: Node, _amount: float, info: Dictionary) -> void:
+	var hitstop: float = float(info.get("hitstop", 0.0))
+	if hitstop <= 0.0 or DisplayServer.get_name() == "headless":
+		return
+	Engine.time_scale = 0.05
+	_hitstop_end_ms = maxi(_hitstop_end_ms, Time.get_ticks_msec() + int(hitstop * 1000.0))
 
 
 func _build_input() -> void:

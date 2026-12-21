@@ -1,14 +1,15 @@
 # Status
-Tasks: T00 Skeleton — complete. T01 Movement — complete. Next: T02 Combat core.
+Tasks: T00, T01, T02 complete. Next: T03 Volt.
 
-## Done (T01)
-- InputCommand + KeyboardMouseProvider + TouchProvider (floating stick, right-drag look, buttons ATK/Q/E/R/JUMP/DODGE); tuning in data/input.json.
-- Hero CharacterBody3D: camera-relative movement, accel/friction, jump (0.15 s buffer, 0.1 s coyote), dodge (0.18 s i-frames, 0.9 s cooldown); tuning data/player.json.
-- ThirdPersonCamera: yaw/pitch, mouse capture on desktop (Esc toggles), raycast wall avoidance with 0.25 margin; camera tuning in data/player.json.
-- Arena: boundary walls + 2 blocks added to data/arena.json (camera collision targets).
-- main.gd selects touch provider on mobile/touchscreen, keyboard/mouse otherwise; polls once per physics tick and feeds camera + hero.
-- Tests: test_input.gd, test_movement.gd, test_camera.gd, test_skeleton.gd (15 total).
-- Screenshots: artifacts/t01_hero.png, artifacts/t01_touch.png (touch HUD preview).
+## Done (T02)
+- src/core: event_bus.gd (static signal hub), health.gd, cooldown.gd, combat_system.gd, collision_layers.gd.
+- CombatSystem.apply_damage(target, amount, source, info): health, knockback, stun, invulnerability, hitstop info, EventBus.damage_dealt.
+- TrainingDummy: 60 HP, hurtbox layer 2, white flash, knockback/stun, death, auto-respawn 1.5 s, died/respawned events.
+- Hero: basic attack on LMB with sphere hitbox (reach 1.6, radius 1.2, 8 dmg, 0.35 s cooldown, 0.15 s input buffer), 100 HP, death event.
+- Hud: player + dummy health bars and floating damage numbers.
+- data/feel.json: hitstop 40/65 ms, 80 ms white flash, damage numbers, attack buffer. data/combat.json: HP, attack, dummy tuning.
+- Tests: test_combat.gd (5), test_attack.gd (4), plus T00/T01 suites: 24 total.
+- Screenshots: artifacts/t02_combat.png, artifacts/t02_hit.png (white flash + damage number + bar 52/60).
 
 ## Verify
 - godot --headless --path . --import
@@ -16,7 +17,7 @@ Tasks: T00 Skeleton — complete. T01 Movement — complete. Next: T02 Combat co
 - godot --path . --windowed --resolution 1280x720   (Play)
 
 ## Known
-- Local Godot 4.8: ../.tools/Godot.app, wrapper ../.tools/bin/godot (not on system PATH).
-- Touch HUD rendered and unit-tested on desktop; not yet run on a real Android device.
-- Touch attack/ability buttons emit InputCommand flags; no gameplay consumes them until T02/T03.
-- Hero is a placeholder capsule; real models/shaders are T08.
+- Sounds, pooled particles, camera shake + slider: T04.
+- Hero attack is a generic placeholder; Volt's arc bolt and abilities: T03.
+- HUD is minimal placeholder; full UI/theme: T10.
+- Hitstop uses Engine.time_scale (single player only) and is skipped in headless tests.

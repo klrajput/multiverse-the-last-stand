@@ -1,0 +1,11 @@
+{
+  "attack_buffer": 0.15,
+  "hitstop_light": 0.04,
+  "hitstop_heavy": 0.065,
+  "hit_flash_duration": 0.08,
+  "hit_flash_color": "#FFFFFF",
+  "damage_number_lifetime": 0.6,
+  "damage_number_rise": 1.2,
+  "damage_number_font_size": 30,
+  "damage_number_color": "#F7F4FF"
+}

@@ -1,0 +1,9 @@
+class_name EventBus
+extends RefCounted
+## Signal hub so systems (combat, feel, HUD, audio) do not need direct references.
+
+signal damage_dealt(target: Node, amount: float, info: Dictionary)
+signal combatant_died(actor: Node)
+signal combatant_respawned(actor: Node)
+
+static var instance: EventBus = EventBus.new()
