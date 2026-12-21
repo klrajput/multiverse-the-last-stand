@@ -1,12 +1,16 @@
 class_name Hud
 extends CanvasLayer
-## Minimal T02 HUD: player + dummy health bars and floating damage numbers.
+## Minimal HUD: player + dummy health bars, ultimate charge, ability cooldown row
+## and floating damage numbers. Full UI/theme arrives in T10.
 
 const FEEL_DATA_PATH: String = "res://data/feel.json"
 const VOID: Color = Color(0.105882, 0.0588235, 0.231373, 1.0)
 const PAPER: Color = Color(0.968627, 0.956863, 1.0, 1.0)
 const VOLT: Color = Color(1.0, 0.898039, 0.0, 1.0)
 const TITAN: Color = Color(1.0, 0.419608, 0.101961, 1.0)
+const FRACTURE: Color = Color(0.0980392, 0.941176, 0.847059, 1.0)
+const DIM: Color = Color(0.62, 0.58, 0.78, 1.0)
+const ABILITY_SLOTS: Array[String] = ["basic", "special", "defensive", "ultimate"]
 const BAR_WIDTH: float = 280.0
 const BAR_MARGIN: float = 24.0
 const BAR_TOP: float = 40.0
@@ -17,9 +21,11 @@ var _hero: Hero
 var _dummy: TrainingDummy
 var _camera: Camera3D
 var _player_bar: ProgressBar
+var _ult_bar: ProgressBar
 var _dummy_bar: ProgressBar
 var _player_label: Label
 var _dummy_label: Label
+var _ability_labels: Dictionary = {}
 var _numbers: Array[Dictionary] = []
 
 
@@ -46,6 +52,18 @@ func get_bar_value(which: String) -> float:
 	return 0.0
 
 
+func get_ultimate_bar_value() -> float:
+	if _ult_bar != null:
+		return _ult_bar.value
+	return 0.0
+
+
+func get_ability_text(slot: String) -> String:
+	if _ability_labels.has(slot):
+		return (_ability_labels[slot] as Label).text
+	return ""
+
+
 func _process(delta: float) -> void:
 	if _hero != null and is_instance_valid(_hero):
 		var hero_health: Health = _hero.get_health()
@@ -53,6 +71,7 @@ func _process(delta: float) -> void:
 			_player_bar.max_value = hero_health.max_hp
 			_player_bar.value = hero_health.current_hp
 			_player_label.text = "HP %d / %d" % [ceili(hero_health.current_hp), ceili(hero_health.max_hp)]
+		_update_abilities()
 	if _dummy != null and is_instance_valid(_dummy):
 		var dummy_health: Health = _dummy.get_health()
 		if dummy_health != null:
@@ -63,6 +82,29 @@ func _process(delta: float) -> void:
 			else:
 				_dummy_label.text = "TRAINING DUMMY %d / %d" % [ceili(dummy_health.current_hp), ceili(dummy_health.max_hp)]
 	_update_numbers(delta)
+
+
+func _update_abilities() -> void:
+	if _ult_bar != null:
+		_ult_bar.value = _hero.get_ultimate_charge_ratio() * 100.0
+	for slot in ABILITY_SLOTS:
+		if not _ability_labels.has(slot):
+			continue
+		var ability: Ability = _hero.get_ability(slot)
+		if ability == null:
+			continue
+		var label: Label = _ability_labels[slot]
+		var key: String = String(ability.config.get("key", slot))
+		var display_name: String = String(ability.config.get("name", slot)).to_upper()
+		var state: String
+		if ability.cooldown.remaining > 0.0:
+			state = "%.1fs" % ability.cooldown.remaining
+		elif slot == "ultimate" and not _hero.is_ultimate_charged():
+			state = "%d%%" % int(round(_hero.get_ultimate_charge_ratio() * 100.0))
+		else:
+			state = "READY"
+		label.text = "%s %s · %s" % [key, display_name, state]
+		label.add_theme_color_override("font_color", PAPER if ability.is_ready() else DIM)
 
 
 func _on_damage_dealt(target: Node, amount: float, info: Dictionary) -> void:
@@ -124,10 +166,42 @@ func _build() -> void:
 	_player_label = _make_label("PlayerLabel", "HP 100 / 100", false, 12.0)
 	root.add_child(_player_label)
 
+	_ult_bar = _make_bar("UltBar", FRACTURE, false)
+	_ult_bar.max_value = 100.0
+	_ult_bar.offset_top = BAR_TOP + BAR_HEIGHT + 8.0
+	_ult_bar.offset_bottom = BAR_TOP + BAR_HEIGHT + 8.0 + 10.0
+	root.add_child(_ult_bar)
+
 	_dummy_bar = _make_bar("DummyBar", TITAN, true)
 	root.add_child(_dummy_bar)
 	_dummy_label = _make_label("DummyLabel", "TRAINING DUMMY", true, 12.0)
 	root.add_child(_dummy_label)
+
+	var row := HBoxContainer.new()
+	row.name = "AbilityRow"
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.anchor_left = 0.5
+	row.anchor_right = 0.5
+	row.anchor_top = 1.0
+	row.anchor_bottom = 1.0
+	row.offset_left = -420.0
+	row.offset_right = 420.0
+	row.offset_top = -62.0
+	row.offset_bottom = -24.0
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 16)
+	root.add_child(row)
+	for slot in ABILITY_SLOTS:
+		var label := Label.new()
+		label.name = "Ability_" + slot
+		label.text = slot
+		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		label.add_theme_color_override("font_color", PAPER)
+		label.add_theme_color_override("font_outline_color", VOID)
+		label.add_theme_constant_override("outline_size", 6)
+		label.add_theme_font_size_override("font_size", 15)
+		row.add_child(label)
+		_ability_labels[slot] = label
 
 
 func _make_bar(node_name: String, fill_color: Color, right_anchored: bool) -> ProgressBar:

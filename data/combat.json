@@ -1,24 +1,16 @@
 {
-  "hero_max_hp": 100.0,
   "dummy_max_hp": 60.0,
   "dummy_respawn_delay": 1.5,
   "dummy_gravity": 24.0,
   "dummy_knockback_damping": 20.0,
-  "dummy_spawn_position": [0.0, 0.05, 2.0],
+  "dummy_spawn_position": [
+    0.0,
+    0.05,
+    2.0
+  ],
   "dummy_color": "#3A2570",
   "dummy_target_color": "#FF6B1A",
   "dummy_head_color": "#19F0D8",
-  "player_attack": {
-    "damage": 8.0,
-    "cooldown": 0.35,
-    "reach": 1.6,
-    "radius": 1.2,
-    "height_offset": 1.0,
-    "knockback": 2.0,
-    "knockback_up": 1.5,
-    "stun": 0.15,
-    "hitstop": 0.045
-  },
   "default_knockback": 0.0,
   "default_knockback_up": 2.0,
   "default_stun": 0.0,

@@ -114,7 +114,6 @@ func _on_died() -> void:
 
 
 func _respawn() -> void:
-	_dead = false
 	_stun_left = 0.0
 	_flash_left = 0.0
 	velocity = Vector3.ZERO
@@ -126,6 +125,7 @@ func _respawn() -> void:
 	if _body_material != null:
 		_body_material.albedo_color = _base_color
 	_health.reset()
+	_dead = false
 	EventBus.instance.combatant_respawned.emit(self)
 
 

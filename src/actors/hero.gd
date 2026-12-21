@@ -1,24 +1,40 @@
 class_name Hero
 extends CharacterBody3D
-## T01/T02 third-person hero: camera-relative movement, jump, dodge and a basic
-## attack. Reads only InputCommand; all damage goes through CombatSystem.
+## Third-person hero: movement, jump, dodge and the ability set loaded from
+## data/heroes.json (Volt in T03). Reads only InputCommand; damage goes through
+## CombatSystem; ultimate charge builds from damage dealt and taken.
 
 const PLAYER_DATA_PATH: String = "res://data/player.json"
+const HEROES_DATA_PATH: String = "res://data/heroes.json"
 const COMBAT_DATA_PATH: String = "res://data/combat.json"
 const FEEL_DATA_PATH: String = "res://data/feel.json"
-const HIT_QUERY_LIMIT: int = 8
+const HERO_ID: String = "volt"
+const ABILITY_ORDER: Array[String] = ["basic", "special", "defensive", "ultimate"]
+const ABILITY_SCRIPTS: Dictionary = {
+	"arc_bolt": "res://src/abilities/arc_bolt.gd",
+	"chain_lightning": "res://src/abilities/chain_lightning.gd",
+	"static_dash": "res://src/abilities/static_dash.gd",
+	"city_block_storm": "res://src/abilities/city_block_storm.gd",
+}
 
 var camera_yaw: float = 0.0
 
 var _movement: Dictionary = {}
+var _stats: Dictionary = {}
 var _combat: Dictionary = {}
 var _feel: Dictionary = {}
-var _attack: Dictionary = {}
+var _ult_config: Dictionary = {}
+var _abilities: Dictionary = {}
 var _command: InputCommand = InputCommand.new()
 var _health: Health
-var _attack_cooldown: Cooldown = Cooldown.new()
-var _attack_buffer_left: float = 0.0
 var _dead: bool = false
+var _ultimate_charge: float = 0.0
+
+var _ability_dash_direction: Vector3 = Vector3.ZERO
+var _ability_dash_speed: float = 0.0
+var _ability_dash_time_left: float = 0.0
+var _ability_dash_invulnerable: bool = false
+
 var _dodge_direction: Vector3 = Vector3.ZERO
 var _dodge_time_left: float = 0.0
 var _dodge_cooldown_left: float = 0.0
@@ -30,13 +46,19 @@ func _ready() -> void:
 	var player_doc: Dictionary = _load_data(PLAYER_DATA_PATH, "player")
 	if player_doc.get("movement") is Dictionary:
 		_movement = player_doc["movement"]
+	var heroes_doc: Dictionary = _load_data(HEROES_DATA_PATH, "heroes")
+	if heroes_doc.get(HERO_ID) is Dictionary:
+		_stats = heroes_doc[HERO_ID]
 	_combat = _load_data(COMBAT_DATA_PATH, "combat")
 	_feel = _load_data(FEEL_DATA_PATH, "feel")
-	if _movement.is_empty() or _combat.is_empty() or _feel.is_empty():
+	if _movement.is_empty() or _stats.is_empty() or _combat.is_empty() or _feel.is_empty():
 		return
-	_attack = _combat["player_attack"]
+	if _stats.get("abilities") is Dictionary and _stats["abilities"].get("ultimate") is Dictionary:
+		_ult_config = _stats["abilities"]["ultimate"]
 	_build_body()
 	_build_health()
+	_build_abilities()
+	EventBus.instance.damage_dealt.connect(_on_damage_dealt)
 	var spawn: Array = _movement["spawn_position"]
 	position = Vector3(float(spawn[0]), float(spawn[1]), float(spawn[2]))
 
@@ -45,8 +67,16 @@ func apply_command(command: InputCommand) -> void:
 	_command = command
 
 
+func get_stats() -> Dictionary:
+	return _stats
+
+
 func get_health() -> Health:
 	return _health
+
+
+func get_ability(slot: String) -> Ability:
+	return _abilities.get(slot) as Ability
 
 
 func is_dead() -> bool:
@@ -57,12 +87,73 @@ func is_dodging() -> bool:
 	return _dodge_time_left > 0.0
 
 
+func is_ability_dashing() -> bool:
+	return _ability_dash_time_left > 0.0
+
+
 func is_invulnerable() -> bool:
-	return _dodge_time_left > 0.0
+	if _dodge_time_left > 0.0:
+		return true
+	return _ability_dash_time_left > 0.0 and _ability_dash_invulnerable
 
 
 func get_dodge_cooldown_left() -> float:
 	return _dodge_cooldown_left
+
+
+func get_ultimate_charge() -> float:
+	return _ultimate_charge
+
+
+func get_ultimate_charge_max() -> float:
+	if _ult_config.is_empty():
+		return 100.0
+	return float(_ult_config["charge_max"])
+
+
+func get_ultimate_charge_ratio() -> float:
+	var maximum: float = get_ultimate_charge_max()
+	if maximum <= 0.0:
+		return 0.0
+	return clampf(_ultimate_charge / maximum, 0.0, 1.0)
+
+
+func is_ultimate_charged() -> bool:
+	return _ultimate_charge >= get_ultimate_charge_max() - 0.001
+
+
+func add_ultimate_charge(amount: float) -> void:
+	if _dead or amount <= 0.0:
+		return
+	_ultimate_charge = clampf(_ultimate_charge + amount, 0.0, get_ultimate_charge_max())
+
+
+func spend_ultimate_charge() -> void:
+	_ultimate_charge = 0.0
+
+
+func get_aim_direction() -> Vector3:
+	return Vector3(-sin(camera_yaw), 0.0, -cos(camera_yaw)).normalized()
+
+
+func get_move_world_direction() -> Vector3:
+	return _wish_direction()
+
+
+func face_direction(direction: Vector3) -> void:
+	var flat: Vector3 = Vector3(direction.x, 0.0, direction.z)
+	if flat.length() < 0.001:
+		return
+	rotation.y = atan2(-flat.x, -flat.z)
+
+
+func start_ability_dash(direction: Vector3, speed: float, duration: float, invulnerable: bool) -> void:
+	_ability_dash_direction = Vector3(direction.x, 0.0, direction.z).normalized()
+	_ability_dash_speed = speed
+	_ability_dash_time_left = duration
+	_ability_dash_invulnerable = invulnerable
+	velocity.x = _ability_dash_direction.x * speed
+	velocity.z = _ability_dash_direction.z * speed
 
 
 func _physics_process(delta: float) -> void:
@@ -83,12 +174,16 @@ func _physics_process(delta: float) -> void:
 	if _command.dodge and _dodge_cooldown_left <= 0.0 and _dodge_time_left <= 0.0:
 		_start_dodge(wish)
 
-	if _dodge_time_left > 0.0:
+	if _ability_dash_time_left > 0.0:
+		velocity.x = _ability_dash_direction.x * _ability_dash_speed
+		velocity.z = _ability_dash_direction.z * _ability_dash_speed
+		_ability_dash_time_left = maxf(0.0, _ability_dash_time_left - delta)
+	elif _dodge_time_left > 0.0:
 		velocity.x = _dodge_direction.x * float(_movement["dodge_speed"])
 		velocity.z = _dodge_direction.z * float(_movement["dodge_speed"])
 		_dodge_time_left = maxf(0.0, _dodge_time_left - delta)
 	else:
-		var target: Vector3 = wish * float(_movement["move_speed"])
+		var target: Vector3 = wish * float(_stats["move_speed"])
 		var rate: float = float(_movement["ground_acceleration"]) if on_floor else float(_movement["air_acceleration"])
 		if on_floor and wish.is_zero_approx():
 			rate = float(_movement["friction"])
@@ -97,7 +192,7 @@ func _physics_process(delta: float) -> void:
 
 	if not on_floor:
 		velocity.y -= float(_movement["gravity"]) * delta
-	if _jump_buffer_left > 0.0 and _coyote_left > 0.0 and _dodge_time_left <= 0.0:
+	if _jump_buffer_left > 0.0 and _coyote_left > 0.0 and _dodge_time_left <= 0.0 and _ability_dash_time_left <= 0.0:
 		velocity.y = float(_movement["jump_velocity"])
 		_jump_buffer_left = 0.0
 		_coyote_left = 0.0
@@ -105,55 +200,36 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 
 	var facing: Vector3 = _dodge_direction if _dodge_time_left > 0.0 else wish
+	if _ability_dash_time_left > 0.0:
+		facing = _ability_dash_direction
 	if not facing.is_zero_approx():
 		var target_yaw: float = atan2(-facing.x, -facing.z)
 		rotation.y = lerp_angle(rotation.y, target_yaw, clampf(float(_movement["turn_speed"]) * delta, 0.0, 1.0))
 
-	_update_attack(delta)
+	_update_abilities(delta)
 	_command = InputCommand.new()
 
 
-func _update_attack(delta: float) -> void:
-	_attack_cooldown.tick(delta)
+func _update_abilities(delta: float) -> void:
+	var buffer_time: float = float(_feel["attack_buffer"])
 	if _command.attack:
-		_attack_buffer_left = float(_feel["attack_buffer"])
-	elif _attack_buffer_left > 0.0:
-		_attack_buffer_left = maxf(0.0, _attack_buffer_left - delta)
-	if _attack_buffer_left > 0.0 and _attack_cooldown.is_ready():
-		_attack_buffer_left = 0.0
-		_perform_attack()
+		_request("basic", buffer_time)
+	if _command.ability_1:
+		_request("special", buffer_time)
+	if _command.ability_2:
+		_request("defensive", buffer_time)
+	if _command.ultimate:
+		_request("ultimate", buffer_time)
+	for slot in ABILITY_ORDER:
+		var ability: Ability = _abilities.get(slot) as Ability
+		if ability != null:
+			ability.update(delta)
 
 
-func _perform_attack() -> void:
-	_attack_cooldown.start(float(_attack["cooldown"]))
-	var forward: Vector3 = -global_transform.basis.z
-	forward.y = 0.0
-	forward = forward.normalized()
-	var center: Vector3 = global_position + forward * float(_attack["reach"]) + Vector3(0.0, float(_attack["height_offset"]), 0.0)
-	var shape := SphereShape3D.new()
-	shape.radius = float(_attack["radius"])
-	var query := PhysicsShapeQueryParameters3D.new()
-	query.shape = shape
-	query.transform = Transform3D(Basis.IDENTITY, center)
-	query.collision_mask = CollisionLayers.HURTBOX
-	query.exclude = [get_rid()]
-	var hits: Array = get_world_3d().direct_space_state.intersect_shape(query, HIT_QUERY_LIMIT)
-	var seen: Array[Node] = []
-	for hit: Dictionary in hits:
-		var collider: Variant = hit["collider"]
-		if not (collider is Node):
-			continue
-		var target: Node = collider as Node
-		if target in seen:
-			continue
-		seen.append(target)
-		CombatSystem.apply_damage(target, float(_attack["damage"]), self, {
-			"knockback": float(_attack["knockback"]),
-			"knockback_up": float(_attack["knockback_up"]),
-			"stun": float(_attack["stun"]),
-			"hitstop": float(_attack["hitstop"]),
-			"attack": "basic",
-		})
+func _request(slot: String, buffer_time: float) -> void:
+	var ability: Ability = _abilities.get(slot) as Ability
+	if ability != null:
+		ability.request_activation(buffer_time)
 
 
 func _wish_direction() -> Vector3:
@@ -176,11 +252,42 @@ func _start_dodge(wish: Vector3) -> void:
 	_dodge_cooldown_left = float(_movement["dodge_cooldown"])
 
 
+func _build_abilities() -> void:
+	var abilities_config: Dictionary = _stats.get("abilities", {})
+	for slot in ABILITY_ORDER:
+		var ability_config: Variant = abilities_config.get(slot)
+		if not (ability_config is Dictionary):
+			push_error("hero: missing ability config for slot " + slot)
+			continue
+		var type_name: String = String(ability_config.get("type", ""))
+		var script_path: String = String(ABILITY_SCRIPTS.get(type_name, ""))
+		if script_path == "" or not ResourceLoader.exists(script_path):
+			push_error("hero: unknown ability type '%s' for slot %s" % [type_name, slot])
+			continue
+		var script: GDScript = load(script_path) as GDScript
+		var ability: Ability = script.new() as Ability
+		ability.name = slot.capitalize() + "Ability"
+		add_child(ability)
+		ability.setup(self, ability_config, slot)
+		_abilities[slot] = ability
+
+
+func _on_damage_dealt(target: Node, amount: float, info: Dictionary) -> void:
+	if _ult_config.is_empty():
+		return
+	var source: Variant = info.get("source")
+	var attack_name: String = String(info.get("attack", ""))
+	if source == self and attack_name != "ultimate":
+		add_ultimate_charge(amount * float(_ult_config["charge_per_damage"]))
+	if target == self:
+		add_ultimate_charge(amount * float(_ult_config["charge_per_damage_taken"]))
+
+
 func _build_health() -> void:
 	_health = Health.new()
 	_health.name = "Health"
 	add_child(_health)
-	_health.setup(float(_combat["hero_max_hp"]))
+	_health.setup(float(_stats["hp"]))
 	_health.died.connect(_on_died)
 
 

@@ -3,11 +3,13 @@ extends Node
 ## Keyboard + mouse provider. Only this file (and touch_provider.gd) reads Input.
 
 const INPUT_DATA_PATH: String = "res://data/input.json"
+const CAPTURE_SETTLE_MS: int = 150
 
 var _look_sensitivity: float = 0.0
 var _move_deadzone: float = 0.0
 var _look_accum: Vector2 = Vector2.ZERO
 var _data: Dictionary = {}
+var _ignore_look_until_ms: int = 0
 
 
 func _ready() -> void:
@@ -15,13 +17,15 @@ func _ready() -> void:
 	_look_sensitivity = float(_data["mouse_look_sensitivity"])
 	_move_deadzone = float(_data["move_deadzone"])
 	if not _is_headless():
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		_capture_mouse()
 
 
 func _input(event: InputEvent) -> void:
 	if not (event is InputEventMouseMotion):
 		return
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not _is_headless():
+		return
+	if not _is_headless() and Time.get_ticks_msec() < _ignore_look_until_ms:
 		return
 	_look_accum += (event as InputEventMouseMotion).relative * _look_sensitivity
 
@@ -43,8 +47,13 @@ func poll(_delta: float) -> InputCommand:
 		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		else:
-			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+			_capture_mouse()
 	return command
+
+
+func _capture_mouse() -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	_ignore_look_until_ms = Time.get_ticks_msec() + CAPTURE_SETTLE_MS
 
 
 func _load_data() -> Dictionary:

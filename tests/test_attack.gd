@@ -1,5 +1,5 @@
 extends "res://tests/suite.gd"
-## T02 checks: basic attack hitbox, cooldown gating, 150 ms input buffer,
+## T02/T03 checks: basic arc bolt hitbox, cooldown gating, 150 ms input buffer,
 ## dummy death + respawn, and main-scene input -> damage -> HUD wiring.
 
 var _hero: Hero
@@ -14,13 +14,13 @@ func test_attack_hits_dummy_and_respects_cooldown() -> void:
 	check_eq(health.current_hp, 60.0, "dummy starts full hp")
 	var damage: float = _attack_damage()
 	_hero.apply_command(_attack_command())
-	await _tree().physics_frame
-	await _tree().physics_frame
-	check_eq(health.current_hp, 60.0 - damage, "first attack deals configured damage")
-	for _i in 8:
+	for _i in 4:
+		await _tree().physics_frame
+	check_eq(health.current_hp, 60.0 - damage, "first arc bolt deals configured damage")
+	for _i in 6:
 		_hero.apply_command(_attack_command())
 		await _tree().physics_frame
-	for _i in 10:
+	for _i in 8:
 		_hero.apply_command(_idle)
 		await _tree().physics_frame
 	check_eq(health.current_hp, 60.0 - damage, "cooldown blocks attack spam")
@@ -32,8 +32,8 @@ func test_attack_buffer_fires_after_cooldown() -> void:
 	var health: Health = _dummy.get_health()
 	var damage: float = _attack_damage()
 	_hero.apply_command(_attack_command())
-	await _tree().physics_frame
-	await _tree().physics_frame
+	for _i in 4:
+		await _tree().physics_frame
 	check_eq(health.current_hp, 60.0 - damage, "first hit landed")
 	for _i in 15:
 		_hero.apply_command(_idle)
@@ -78,8 +78,8 @@ func test_dummy_dies_and_respawns() -> void:
 	check_eq(respawn_events.size(), 1, "respawn event emitted")
 
 	_hero.apply_command(_attack_command())
-	await _tree().physics_frame
-	await _tree().physics_frame
+	for _i in 4:
+		await _tree().physics_frame
 	check_eq(health.current_hp, 60.0 - _attack_damage(), "respawned dummy can be hit again")
 	await _free()
 
@@ -104,8 +104,8 @@ func test_main_scene_attack_reaches_dummy_and_hud() -> void:
 	for _i in 6:
 		await _tree().physics_frame
 	Input.action_press("attack")
-	await _tree().physics_frame
-	await _tree().physics_frame
+	for _i in 4:
+		await _tree().physics_frame
 	Input.action_release("attack")
 	await _tree().process_frame
 	check(dummy.get_health().current_hp < dummy.get_health().max_hp, "attack via input hits dummy")
@@ -128,7 +128,7 @@ func _spawn() -> void:
 	_hero = Hero.new()
 	_hero.name = "TestHero"
 	_tree().root.add_child(_hero)
-	_hero.position = Vector3(0.0, 0.1, 3.0)
+	_hero.position = Vector3(0.0, 0.1, 3.5)
 
 	_dummy = TrainingDummy.new()
 	_dummy.name = "TestDummy"
@@ -152,5 +152,5 @@ func _attack_command() -> InputCommand:
 
 
 func _attack_damage() -> float:
-	var combat: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/combat.json"))
-	return float(combat["player_attack"]["damage"])
+	var heroes: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/heroes.json"))
+	return float(heroes["volt"]["abilities"]["basic"]["damage"])

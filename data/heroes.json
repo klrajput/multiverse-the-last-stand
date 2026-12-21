@@ -1,0 +1,79 @@
+{
+  "volt": {
+    "id": "volt",
+    "name": "Volt",
+    "hp": 100.0,
+    "damage": 8.0,
+    "move_speed": 8.0,
+    "color": "#FFE500",
+    "abilities": {
+      "basic": {
+        "type": "arc_bolt",
+        "name": "Arc Bolt",
+        "key": "LMB",
+        "cooldown": 0.35,
+        "damage": 8.0,
+        "projectile_speed": 34.0,
+        "range": 18.0,
+        "projectile_radius": 0.22,
+        "spawn_forward": 0.2,
+        "spawn_height": 1.1,
+        "knockback": 2.0,
+        "knockback_up": 1.0,
+        "stun": 0.05,
+        "hitstop": 0.035,
+        "color": "#FFE500"
+      },
+      "special": {
+        "type": "chain_lightning",
+        "name": "Chain Lightning",
+        "key": "Q",
+        "cooldown": 8.0,
+        "damage": 6.0,
+        "range": 9.0,
+        "chain_targets": 4,
+        "chain_range": 6.0,
+        "stun": 0.8,
+        "knockback": 1.0,
+        "knockback_up": 0.5,
+        "hitstop": 0.05,
+        "color": "#19F0D8"
+      },
+      "defensive": {
+        "type": "static_dash",
+        "name": "Static Dash",
+        "key": "E",
+        "cooldown": 12.0,
+        "distance": 6.0,
+        "duration": 0.16,
+        "invulnerable": true,
+        "damage": 4.0,
+        "radius": 1.2,
+        "knockback": 1.5,
+        "knockback_up": 0.5,
+        "stun": 0.2,
+        "hitstop": 0.03
+      },
+      "ultimate": {
+        "type": "city_block_storm",
+        "name": "City-Block Storm",
+        "key": "R",
+        "cooldown": 45.0,
+        "charge_max": 100.0,
+        "charge_per_damage": 2.0,
+        "charge_per_damage_taken": 2.0,
+        "radius": 9.0,
+        "warning_duration": 0.8,
+        "duration": 2.0,
+        "tick_interval": 0.4,
+        "damage": 12.0,
+        "knockback": 2.5,
+        "knockback_up": 1.2,
+        "stun": 0.2,
+        "hitstop": 0.05,
+        "warning_color": "#FFE500",
+        "storm_color": "#19F0D8"
+      }
+    }
+  }
+}
