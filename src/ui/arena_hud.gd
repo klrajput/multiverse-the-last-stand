@@ -21,6 +21,11 @@ var _scoreboard_text: String = ""
 var _respawn_text: String = ""
 var _feed_text: String = ""
 var _respawn_visible: bool = false
+var _last_timer_text: String = ""
+var _last_timer_urgent: int = -1
+var _last_row_text: Dictionary = {}
+var _last_row_color: Dictionary = {}
+var _last_row_player: Dictionary = {}
 
 
 func _ready() -> void:
@@ -112,25 +117,30 @@ func _build() -> void:
 		row.add_theme_constant_override("separation", 6)
 		column.add_child(row)
 		var rank_label := UiTheme.label(str(i + 1), 14, DIM, false, 3)
+		rank_label.name = "Rank"
 		rank_label.add_theme_font_override("font", UiTheme.bold_font())
 		rank_label.custom_minimum_size = Vector2(18.0, 0.0)
 		row.add_child(rank_label)
 		var chip := ColorRect.new()
+		chip.name = "Chip"
 		chip.custom_minimum_size = Vector2(8.0, 18.0)
 		chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		chip.color = FRACTURE
 		row.add_child(chip)
 		var name_label := UiTheme.label("", 14, PAPER, false, 3)
+		name_label.name = "Name"
 		name_label.add_theme_font_override("font", UiTheme.bold_font())
 		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		name_label.clip_text = true
 		row.add_child(name_label)
 		var ko_label := UiTheme.label("", 14, PAPER, false, 3)
+		ko_label.name = "KO"
 		ko_label.add_theme_font_override("font", UiTheme.bold_font())
 		ko_label.custom_minimum_size = Vector2(46.0, 0.0)
 		ko_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		row.add_child(ko_label)
 		var death_label := UiTheme.label("", 13, DIM, false, 3)
+		death_label.name = "Deaths"
 		death_label.custom_minimum_size = Vector2(36.0, 0.0)
 		death_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		row.add_child(death_label)
@@ -148,8 +158,13 @@ func update_match(seconds_left: float, _duration: float, standings: Array[Dictio
 	var clamped_left: float = maxf(seconds_left, 0.0)
 	var total_seconds: int = int(ceil(clamped_left))
 	_timer_text = "%d:%02d" % [total_seconds / 60, total_seconds % 60]
-	_timer_label.text = _timer_text
-	_timer_label.add_theme_color_override("font_color", URGENT if clamped_left <= 30.0 else PAPER)
+	if _timer_text != _last_timer_text:
+		_last_timer_text = _timer_text
+		_timer_label.text = _timer_text
+	var urgent_state: int = 1 if clamped_left <= 30.0 else 0
+	if urgent_state != _last_timer_urgent:
+		_last_timer_urgent = urgent_state
+		_timer_label.add_theme_color_override("font_color", URGENT if urgent_state == 1 else PAPER)
 	_scoreboard_text = ""
 	for i in MAX_ROWS:
 		var elements: Dictionary = _rows[i]
@@ -160,28 +175,50 @@ func update_match(seconds_left: float, _duration: float, standings: Array[Dictio
 		row.visible = true
 		var entry: Dictionary = standings[i]
 		var is_player: bool = bool(entry.get("is_player", false))
-		(elements["rank"] as Label).text = str(i + 1)
-		(elements["rank"] as Label).add_theme_color_override("font_color", FRACTURE if i == 0 else DIM)
-		(elements["chip"] as ColorRect).color = entry.get("color", FRACTURE) as Color
+		var rank_label: Label = elements["rank"]
+		var rank_text: String = str(i + 1)
+		if String(_last_row_text.get("rank%d" % i, "")) != rank_text:
+			_last_row_text["rank%d" % i] = rank_text
+			rank_label.text = rank_text
+			rank_label.add_theme_color_override("font_color", FRACTURE if i == 0 else DIM)
+		var row_color: Color = entry.get("color", FRACTURE) as Color
+		if not _last_row_color.has(i) or _last_row_color[i] != row_color:
+			_last_row_color[i] = row_color
+			(elements["chip"] as ColorRect).color = row_color
 		var name_label: Label = elements["name"]
-		name_label.text = String(entry.get("display", entry.get("name", "?")))
-		name_label.add_theme_color_override("font_color", PAPER if not is_player else UiTheme.VOLT)
-		var ko_label: Label = elements["ko"]
-		ko_label.text = "%d KO" % int(entry.get("kills", 0))
-		(elements["deaths"] as Label).text = "%d D" % int(entry.get("deaths", 0))
-		_scoreboard_text += "%d. %s %d KO %d D\n" % [i + 1, name_label.text, int(entry.get("kills", 0)), int(entry.get("deaths", 0))]
+		var display_text: String = String(entry.get("display", entry.get("name", "?")))
+		var row_key: String = "row%d" % i
+		if String(_last_row_text.get(row_key, "")) != display_text:
+			_last_row_text[row_key] = display_text
+			name_label.text = display_text
+		if not _last_row_player.has(i) or bool(_last_row_player[i]) != is_player:
+			_last_row_player[i] = is_player
+			name_label.add_theme_color_override("font_color", PAPER if not is_player else UiTheme.VOLT)
+		var ko_text: String = "%d KO" % int(entry.get("kills", 0))
+		if String(_last_row_text.get("ko%d" % i, "")) != ko_text:
+			_last_row_text["ko%d" % i] = ko_text
+			(elements["ko"] as Label).text = ko_text
+		var death_text: String = "%d D" % int(entry.get("deaths", 0))
+		if String(_last_row_text.get("d%d" % i, "")) != death_text:
+			_last_row_text["d%d" % i] = death_text
+			(elements["deaths"] as Label).text = death_text
+		_scoreboard_text += "%d. %s %d KO %d D\n" % [i + 1, display_text, int(entry.get("kills", 0)), int(entry.get("deaths", 0))]
 	if not player_alive and respawn_left > 0.0:
 		_respawn_visible = true
-		_respawn_text = "RESPAWNING IN %.1fs" % maxf(respawn_left, 0.0)
-		_respawn_label.text = _respawn_text
-		_respawn_label.visible = true
+		var new_respawn_text: String = "RESPAWNING IN %.1fs" % maxf(respawn_left, 0.0)
+		if new_respawn_text != _respawn_text or not _respawn_label.visible:
+			_respawn_text = new_respawn_text
+			_respawn_label.text = _respawn_text
+			_respawn_label.visible = true
 	else:
 		_respawn_visible = false
-		_respawn_text = ""
-		_respawn_label.visible = false
+		if _respawn_text != "" or _respawn_label.visible:
+			_respawn_text = ""
+			_respawn_label.visible = false
 	_feed_text = "\n".join(kill_feed)
-	_feed_label.text = _feed_text
-	_feed_label.visible = _feed_text != ""
+	if _feed_label.text != _feed_text:
+		_feed_label.text = _feed_text
+		_feed_label.visible = _feed_text != ""
 
 
 func reset_match() -> void:

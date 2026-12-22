@@ -318,7 +318,7 @@ func test_graphics_presets_and_particle_density() -> void:
 		check(presets.has(name), "graphics preset exists: " + name)
 		if presets.has(name):
 			var cfg: Dictionary = presets[name]
-			for key in ["render_scale", "shadows", "particle_scale", "max_fps", "glow"]:
+			for key in ["render_scale", "shadows", "particle_scale", "max_fps"]:
 				check(cfg.has(key), "preset %s has %s" % [name, key])
 	check(float((presets["low"] as Dictionary)["render_scale"]) < float((presets["high"] as Dictionary)["render_scale"]), "low renders fewer 3D pixels than high")
 	check(float((presets["low"] as Dictionary)["particle_scale"]) < float((presets["high"] as Dictionary)["particle_scale"]), "low uses fewer particles than high")

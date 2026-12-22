@@ -15,6 +15,7 @@ const MATCH_DATA_PATH: String = "res://data/arena_match.json"
 const HEROES_DATA_PATH: String = "res://data/heroes.json"
 const KILL_FEED_LIFETIME: float = 3.5
 const KILL_FEED_LIMIT: int = 3
+const HUD_REFRESH_INTERVAL: float = 0.1
 
 var _player: Hero
 var _config: Dictionary = {}
@@ -42,6 +43,7 @@ var _remote_move: Dictionary = {}
 var _remote_yaw: Dictionary = {}
 var _remote_actions: Dictionary = {}
 var _snapshot_left: float = 0.0
+var _hud_refresh_left: float = 0.0
 
 
 func setup(player_hero: Hero, options: Dictionary = {}) -> void:
@@ -212,6 +214,7 @@ func _place_fighter(fighter: Dictionary, spawn: Vector3, invulnerable: float, fr
 		hero.start_invulnerability(invulnerable)
 	fighter["alive"] = true
 	fighter["respawn_left"] = 0.0
+	_hud_refresh_left = 0.0
 
 
 func _physics_process(delta: float) -> void:
@@ -267,7 +270,10 @@ func _physics_process(delta: float) -> void:
 	if _elapsed >= _duration:
 		finish_match()
 		return
-	_update_hud(maxf(_duration - _elapsed, 0.0))
+	_hud_refresh_left -= delta
+	if _hud_refresh_left <= 0.0 or _elapsed >= _duration:
+		_hud_refresh_left = HUD_REFRESH_INTERVAL
+		_update_hud(maxf(_duration - _elapsed, 0.0))
 	if _networked:
 		_snapshot_left -= delta
 		if _snapshot_left <= 0.0:
@@ -339,6 +345,7 @@ func _mark_dead(fighter: Dictionary) -> void:
 	var hero: Hero = fighter["hero"]
 	fighter["alive"] = false
 	fighter["respawn_left"] = _respawn_delay
+	_hud_refresh_left = 0.0
 	_remote_actions.erase(int(fighter["slot"]))
 	hero.visible = false
 	hero.collision_layer = 0

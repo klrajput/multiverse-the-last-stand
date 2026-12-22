@@ -21,9 +21,18 @@ func setup() -> void:
 	_data = SaveSystem.load_data()
 	_loaded = true
 	_dirty = false
-	_date_override = 0
+	# An explicit pin_date() survives setup()/reload() so tests and the daily
+	# facade can pin a day even after a reopen; the game never pins a date.
 	ensure_daily()
 	apply_saved_settings()
+
+
+func pin_date(date_key: int) -> void:
+	_date_override = date_key
+
+
+func clear_date_pin() -> void:
+	_date_override = 0
 
 
 func ensure_loaded() -> void:

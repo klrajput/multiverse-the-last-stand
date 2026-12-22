@@ -40,6 +40,13 @@ var _fps_timer: float = 0.0
 var _fps_value: int = 0
 var _fps_config: Dictionary = {}
 var _touch_mode: bool = false
+var _collection_available: bool = true
+var _player_text_cache: String = ""
+var _dummy_text_cache: String = ""
+var _wave_text_cache: String = ""
+var _hostile_text_cache: String = ""
+var _ability_text_cache: Dictionary = {}
+var _ability_color_cache: Dictionary = {}
 
 
 signal pause_requested
@@ -72,6 +79,16 @@ func bind(hero: Hero, dummy: TrainingDummy, camera: Camera3D) -> void:
 
 func set_survival(mode: SurvivalMode) -> void:
 	_survival = mode
+
+
+func set_collection_available(enabled: bool) -> void:
+	_collection_available = enabled
+	if _hint_label != null:
+		_hint_label.text = "Tab · COLLECTION    Esc · PAUSE" if enabled else "Esc · PAUSE"
+
+
+func is_collection_available() -> bool:
+	return _collection_available
 
 
 func set_touch_mode(enabled: bool) -> void:
@@ -179,7 +196,10 @@ func _process(delta: float) -> void:
 		if hero_health != null:
 			_player_bar.max_value = hero_health.max_hp
 			_player_bar.value = hero_health.current_hp
-			_player_label.text = "%s  HP %d / %d" % [_hero.get_display_name().to_upper(), ceili(hero_health.current_hp), ceili(hero_health.max_hp)]
+			var player_text: String = "%s  HP %d / %d" % [_hero.get_display_name().to_upper(), ceili(hero_health.current_hp), ceili(hero_health.max_hp)]
+			if player_text != _player_text_cache:
+				_player_text_cache = player_text
+				_player_label.text = player_text
 		_update_abilities()
 	if _dummy != null and is_instance_valid(_dummy):
 		_dummy_bar.visible = true
@@ -188,23 +208,34 @@ func _process(delta: float) -> void:
 		if dummy_health != null:
 			_dummy_bar.max_value = dummy_health.max_hp
 			_dummy_bar.value = dummy_health.current_hp
+			var dummy_text: String
 			if dummy_health.is_dead:
-				_dummy_label.text = "TRAINING DUMMY - RESPAWNING"
+				dummy_text = "TRAINING DUMMY - RESPAWNING"
 			else:
-				_dummy_label.text = "TRAINING DUMMY %d / %d" % [ceili(dummy_health.current_hp), ceili(dummy_health.max_hp)]
+				dummy_text = "TRAINING DUMMY %d / %d" % [ceili(dummy_health.current_hp), ceili(dummy_health.max_hp)]
+			if dummy_text != _dummy_text_cache:
+				_dummy_text_cache = dummy_text
+				_dummy_label.text = dummy_text
 	else:
 		_dummy_bar.visible = false
 		_dummy_label.visible = false
 	if _survival != null and is_instance_valid(_survival):
 		_wave_label.visible = true
 		_hostile_label.visible = true
+		var wave_text: String
 		if _survival.is_boss_phase():
-			_wave_label.text = "DAILY · FINAL BOSS" if _survival.is_daily() else "FINAL BOSS"
+			wave_text = "DAILY · FINAL BOSS" if _survival.is_daily() else "FINAL BOSS"
 		elif _survival.is_daily():
-			_wave_label.text = "DAILY · WAVE %d / %d" % [_survival.get_wave_number(), _survival.get_wave_total()]
+			wave_text = "DAILY · WAVE %d / %d" % [_survival.get_wave_number(), _survival.get_wave_total()]
 		else:
-			_wave_label.text = "WAVE %d / %d" % [_survival.get_wave_number(), _survival.get_wave_total()]
-		_hostile_label.text = _survival.get_phase_text()
+			wave_text = "WAVE %d / %d" % [_survival.get_wave_number(), _survival.get_wave_total()]
+		if wave_text != _wave_text_cache:
+			_wave_text_cache = wave_text
+			_wave_label.text = wave_text
+		var hostile_text: String = _survival.get_phase_text()
+		if hostile_text != _hostile_text_cache:
+			_hostile_text_cache = hostile_text
+			_hostile_label.text = hostile_text
 	else:
 		_wave_label.visible = false
 		_hostile_label.visible = false
@@ -246,8 +277,14 @@ func _update_abilities() -> void:
 			state = "%d%%" % int(round(_hero.get_ultimate_charge_ratio() * 100.0))
 		else:
 			state = "READY"
-		label.text = "%s %s · %s" % [key, display_name, state]
-		label.add_theme_color_override("font_color", PAPER if ability.is_ready() else DIM)
+		var ability_text: String = "%s %s · %s" % [key, display_name, state]
+		if String(_ability_text_cache.get(slot, "")) != ability_text:
+			_ability_text_cache[slot] = ability_text
+			label.text = ability_text
+		var ready_color: Color = PAPER if ability.is_ready() else DIM
+		if not _ability_color_cache.has(slot) or _ability_color_cache[slot] != ready_color:
+			_ability_color_cache[slot] = ready_color
+			label.add_theme_color_override("font_color", ready_color)
 
 
 func _on_damage_dealt(target: Node, amount: float, info: Dictionary) -> void:

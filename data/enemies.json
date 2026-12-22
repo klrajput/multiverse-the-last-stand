@@ -93,5 +93,7 @@
       "body_color": "#2A1A56",
       "warning_color": "#B44CFF"
     }
-  }
+  },
+  "body_radial_segments": 16,
+  "body_rings": 4
 }

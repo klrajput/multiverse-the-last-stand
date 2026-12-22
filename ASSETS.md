@@ -8,3 +8,4 @@
 | Quaternius Universal Base Characters (licence notice only; models not shipped) | https://quaternius.itch.io/universal-base-characters | CC0 1.0 (assets/characters/quaternius/LICENSE-CHARACTERS.txt) | Credit/inspiration for the CC0 rig family |
 | Toon, outline, building and sky shaders; hero costume parts; Neo Earth map, arena, enemies, dummy and effects | self-made (this repo) | CC0 (self-made) | T08 look |
 | assets/icon.png, icon_192.png, icon_adaptive_fg_432.png, icon_adaptive_bg_432.png | self-made (generated for this repo with Pillow; Bungee "M" from the OFL font above) | CC0 (self-made) | T14 app icon / Android launcher icons |
+| docs/screenshots/arena.png | self-made in-game screenshot (this repo) | CC0 (self-made) | Player README preview |

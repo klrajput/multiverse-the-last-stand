@@ -274,7 +274,9 @@ func _make_unique(instance: MeshInstance3D) -> ShaderMaterial:
 func _box(parent: Node3D, size: Vector3, position: Vector3, color: Color, emission_color: Color = Color.BLACK, emission_energy: float = 0.0, outline_width: float = 0.02, rotation: Vector3 = Vector3.ZERO) -> MeshInstance3D:
 	var mesh := BoxMesh.new()
 	mesh.size = size
-	return ToonFactory.add_mesh(parent, mesh, color, emission_color, emission_energy, outline_width, position, rotation)
+	var instance: MeshInstance3D = ToonFactory.add_mesh(parent, mesh, color, emission_color, emission_energy, outline_width, position, rotation)
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return instance
 
 
 func _sphere(parent: Node3D, radius: float, position: Vector3, color: Color, emission_color: Color = Color.BLACK, emission_energy: float = 0.0, outline_width: float = 0.02, scale: Vector3 = Vector3.ONE, rotation: Vector3 = Vector3.ZERO) -> MeshInstance3D:
@@ -285,6 +287,7 @@ func _sphere(parent: Node3D, radius: float, position: Vector3, color: Color, emi
 	mesh.rings = 8
 	var instance: MeshInstance3D = ToonFactory.add_mesh(parent, mesh, color, emission_color, emission_energy, outline_width, position, rotation)
 	instance.scale = scale
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return instance
 
 
@@ -295,7 +298,9 @@ func _cylinder(parent: Node3D, top_radius: float, bottom_radius: float, height: 
 	mesh.height = height
 	mesh.radial_segments = 14
 	mesh.rings = 1
-	return ToonFactory.add_mesh(parent, mesh, color, emission_color, emission_energy, outline_width, position, rotation)
+	var instance: MeshInstance3D = ToonFactory.add_mesh(parent, mesh, color, emission_color, emission_energy, outline_width, position, rotation)
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return instance
 
 
 func _torus(parent: Node3D, inner_radius: float, outer_radius: float, position: Vector3, color: Color, emission_color: Color = Color.BLACK, emission_energy: float = 0.0, outline_width: float = 0.02, rotation: Vector3 = Vector3.ZERO) -> MeshInstance3D:

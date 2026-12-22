@@ -4,22 +4,19 @@
       "render_scale": 0.7,
       "shadows": false,
       "particle_scale": 0.5,
-      "max_fps": 30,
-      "glow": false
+      "max_fps": 30
     },
     "medium": {
       "render_scale": 0.85,
       "shadows": true,
       "particle_scale": 0.75,
-      "max_fps": 60,
-      "glow": true
+      "max_fps": 60
     },
     "high": {
       "render_scale": 1.0,
       "shadows": true,
       "particle_scale": 1.0,
-      "max_fps": 0,
-      "glow": true
+      "max_fps": 0
     }
   },
   "default_preset": "high",

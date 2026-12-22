@@ -11,6 +11,7 @@ signal match_finished_local(victory: bool)
 const ARENA_MATCH_DATA_PATH: String = "res://data/arena_match.json"
 const REPLICA_INTERPOLATION_RATE: float = 14.0
 const REPLICA_YAW_RATE: float = 16.0
+const HUD_REFRESH_INTERVAL: float = 0.1
 
 var session: LanSession
 var _local_hero: Hero
@@ -36,6 +37,7 @@ var _kill_feed: Array[String] = []
 var _input_sequence: int = 0
 var _snapshot_count: int = 0
 var _results_announced: bool = false
+var _hud_refresh_left: float = 0.0
 
 
 func setup(local_hero: Hero, local_slot: int, config: Dictionary, lan_session: LanSession) -> void:
@@ -363,7 +365,10 @@ func _process(delta: float) -> void:
 		replica.rotation.y = lerp_angle(replica.rotation.y, target_yaw, clampf(REPLICA_YAW_RATE * delta, 0.0, 1.0))
 		replica.camera_yaw = replica.rotation.y
 		replica.velocity = target.get("vel", Vector3.ZERO) as Vector3
-	_update_hud()
+	_hud_refresh_left -= delta
+	if _hud_refresh_left <= 0.0:
+		_hud_refresh_left = HUD_REFRESH_INTERVAL
+		_update_hud()
 
 
 # ------------------------------- internals -------------------------------

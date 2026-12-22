@@ -225,6 +225,8 @@ func _update_target() -> void:
 
 
 func _find_decoy() -> Node3D:
+	if Decoy.active_count <= 0:
+		return null
 	var tree := get_tree()
 	if tree == null:
 		return null
@@ -325,12 +327,19 @@ func _build_body() -> void:
 	var mesh := CapsuleMesh.new()
 	mesh.radius = _radius * 0.9
 	mesh.height = _height
+	# Low-poly capsule: enemies are small and numerous; 64x8 segments are wasted.
+	mesh.radial_segments = maxi(int(_global_config.get("body_radial_segments", 16)), 6)
+	mesh.rings = maxi(int(_global_config.get("body_rings", 4)), 2)
 	body.mesh = mesh
 	body.position = Vector3(0.0, _height * 0.5, 0.0)
 	body.material_override = _body_material
 	ToonFactory.add_outline_child(body, 0.028)
 	_visual.add_child(body)
 	_build_extras(_visual)
+	# Only the main body casts a shadow; eyes, fins, shields, orbs and outlines don't.
+	for child in _visual.get_children():
+		if child is MeshInstance3D and child.name != "Body":
+			(child as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _build_extras(_visual: Node3D) -> void:

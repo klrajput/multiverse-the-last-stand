@@ -3,6 +3,10 @@ extends Node3D
 ## Phantom's Decoy: taunts nearby enemies, has its own health, expires after a
 ## lifetime. It has no hurtbox layer, so hero attacks never hit it.
 
+## T15: enemies skip the "decoys" group query entirely while this is 0, which is
+## the common case; a live decoy still retargets on the very next physics tick.
+static var active_count: int = 0
+
 var _health: Health
 var _dead: bool = false
 var _lifetime: float = 4.0
@@ -27,12 +31,18 @@ func setup(max_hp: float, lifetime: float, radius: float, height: float, color: 
 
 func _ready() -> void:
 	add_to_group("decoys")
+	active_count += 1
 	if _health == null:
 		_health = Health.new()
 		add_child(_health)
 		_health.setup(30.0)
 		_health.died.connect(_on_died)
 	_build_visual()
+
+
+func _exit_tree() -> void:
+	if active_count > 0:
+		active_count -= 1
 
 
 func get_health() -> Health:

@@ -26,6 +26,7 @@ var _settings_panel: SettingsPanel
 var _main_menu: MainMenu
 var _hero_select: HeroSelect
 var _collection_page: CollectionPage
+var _credits_page: CreditsPage
 var _pause_menu: PauseMenu
 var _break_reminder: BreakReminder
 var _survival: SurvivalMode
@@ -140,6 +141,10 @@ func _physics_process(delta: float) -> void:
 			if command.pause:
 				_collection_page.close()
 			return
+		if _credits_page != null and _credits_page.is_open():
+			if command.pause:
+				_credits_page.close()
+			return
 		if _settings_panel != null and _settings_panel.is_open():
 			if command.pause:
 				_close_settings()
@@ -235,6 +240,7 @@ func _build_menus() -> void:
 	_main_menu.arena_requested.connect(_on_menu_arena)
 	_main_menu.daily_requested.connect(_on_menu_daily)
 	_main_menu.collection_requested.connect(_on_menu_collection)
+	_main_menu.credits_requested.connect(_on_menu_credits)
 	_main_menu.settings_requested.connect(_on_menu_settings)
 	_main_menu.lan_requested.connect(_on_menu_lan)
 	_main_menu.quit_requested.connect(_on_menu_quit)
@@ -262,6 +268,11 @@ func _build_menus() -> void:
 	_collection_page.name = "CollectionPage"
 	add_child(_collection_page)
 	_collection_page.closed.connect(_on_collection_closed)
+
+	_credits_page = CreditsPage.new()
+	_credits_page.name = "CreditsPage"
+	add_child(_credits_page)
+	_credits_page.closed.connect(_on_credits_closed)
 
 	_pause_menu = PauseMenu.new()
 	_pause_menu.name = "PauseMenu"
@@ -318,6 +329,8 @@ func _open_main_menu() -> void:
 		_hero_select.hide_select()
 	if _collection_page != null:
 		_collection_page.hide_page()
+	if _credits_page != null:
+		_credits_page.hide_page()
 	if _lan_lobby != null:
 		_lan_lobby.close()
 	_close_lan_session()
@@ -350,6 +363,18 @@ func _on_menu_collection() -> void:
 
 
 func _on_collection_closed() -> void:
+	if _main_menu != null:
+		_main_menu.open()
+	_release_mouse()
+
+
+func _on_menu_credits() -> void:
+	if _credits_page != null:
+		_credits_page.open()
+	_release_mouse()
+
+
+func _on_credits_closed() -> void:
 	if _main_menu != null:
 		_main_menu.open()
 	_release_mouse()
@@ -406,6 +431,7 @@ func _start_arena(selected_hero: String, difficulty: String) -> void:
 	_build_hero(selected_hero)
 	_build_camera()
 	_build_hud()
+	_hud.set_collection_available(false)
 	_arena_mode = ArenaMode.new()
 	_arena_mode.name = "ArenaMatch"
 	add_child(_arena_mode)
@@ -901,6 +927,8 @@ func _open_lan_lobby() -> void:
 		_hero_select.hide_select()
 	if _collection_page != null:
 		_collection_page.hide_page()
+	if _credits_page != null:
+		_credits_page.hide_page()
 	if _pause_menu != null:
 		_pause_menu.hide_menu()
 	_ensure_stage()
@@ -1046,6 +1074,8 @@ func _hide_front_end_for_run() -> void:
 		_hero_select.hide_select()
 	if _collection_page != null:
 		_collection_page.hide_page()
+	if _credits_page != null:
+		_credits_page.hide_page()
 	if _lan_lobby != null:
 		_lan_lobby.close()
 	if _stage_hero != null and is_instance_valid(_stage_hero):
@@ -1086,6 +1116,7 @@ func _start_lan_arena_host(config: Dictionary) -> void:
 	_build_hero(host_hero)
 	_build_camera()
 	_build_hud()
+	_hud.set_collection_available(false)
 	_arena_mode = ArenaMode.new()
 	_arena_mode.name = "ArenaMatch"
 	add_child(_arena_mode)
@@ -1133,6 +1164,7 @@ func _start_lan_arena_client(config: Dictionary) -> void:
 	_build_hero(local_hero_id)
 	_build_camera()
 	_build_hud()
+	_hud.set_collection_available(false)
 	_lan_client = LanArenaClient.new()
 	_lan_client.name = "LanArena"
 	add_child(_lan_client)

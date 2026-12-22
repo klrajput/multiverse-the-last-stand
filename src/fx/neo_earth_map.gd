@@ -44,7 +44,10 @@ static func build_environment(root: Node3D, data: Dictionary) -> void:
 	var rotation: Array = data.get("sun_rotation_degrees", [-48.0, -35.0, 0.0])
 	sun.rotation_degrees = Vector3(float(rotation[0]), float(rotation[1]), float(rotation[2]))
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 65.0
+	var lighting: Dictionary = data.get("lighting", {})
+	sun.directional_shadow_max_distance = float(lighting.get("shadow_max_distance", 34.0))
+	var shadow_splits: int = int(lighting.get("shadow_splits", 2))
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if shadow_splits <= 2 else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	root.add_child(sun)
 
 
@@ -181,6 +184,7 @@ static func _build_border(arena: Node3D, data: Dictionary, size: Vector3) -> voi
 				Vector3(half_x * sx, 0.45, half_z * sz)
 			)
 			post.name = "Post"
+			post.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			var cap := MeshInstance3D.new()
 			cap.name = "NeonCap"
 			cap.mesh = _box_mesh(Vector3(0.9, 0.12, 0.9))
@@ -251,7 +255,9 @@ static func _build_city(arena: Node3D, data: Dictionary) -> void:
 	for entry: Dictionary in city_data.get("buildings", []):
 		var dims: Vector3 = _vec3(entry["size"])
 		var position: Vector3 = _vec3(entry["position"])
-		_add_building_visual(city, dims, position, String(entry["name"]), float(entry.get("seed", 0)), city_data)
+		# Background city blocks never cast shadows: only gameplay bodies and arena
+		# cover do, which keeps the shadow pass small (T15 profile).
+		_add_building_visual(city, dims, position, String(entry["name"]), float(entry.get("seed", 0)), city_data, Vector2.ZERO, false)
 
 	for entry: Dictionary in city_data.get("neon", []):
 		var neon_mesh := MeshInstance3D.new()
@@ -282,9 +288,11 @@ static func _build_city(arena: Node3D, data: Dictionary) -> void:
 		city.add_child(label)
 
 
-static func _add_building_visual(parent: Node3D, dims: Vector3, position: Vector3, node_name: String, seed_value: float, city: Dictionary, grid_override: Vector2 = Vector2.ZERO) -> void:
+static func _add_building_visual(parent: Node3D, dims: Vector3, position: Vector3, node_name: String, seed_value: float, city: Dictionary, grid_override: Vector2 = Vector2.ZERO, cast_shadow: bool = true) -> void:
 	var mesh_instance := MeshInstance3D.new()
 	mesh_instance.name = node_name
+	if not cast_shadow:
+		mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var mesh := BoxMesh.new()
 	mesh.size = dims
 	mesh_instance.mesh = mesh

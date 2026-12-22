@@ -642,5 +642,9 @@
         "rotation_y": 0.0
       }
     ]
+  },
+  "lighting": {
+    "shadow_max_distance": 34.0,
+    "shadow_splits": 2
   }
 }

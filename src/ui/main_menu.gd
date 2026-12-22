@@ -9,6 +9,7 @@ signal lan_requested
 signal daily_requested
 signal collection_requested
 signal settings_requested
+signal credits_requested
 signal quit_requested
 
 var _root: Control
@@ -159,7 +160,9 @@ func _build() -> void:
 	(_buttons["collection"] as ShardButton).pressed.connect(func() -> void: collection_requested.emit())
 	_buttons["settings"] = _make_button(column, "Settings", "SETTINGS", "secondary", UiTheme.FRACTURE, 19, 40.0)
 	(_buttons["settings"] as ShardButton).pressed.connect(func() -> void: settings_requested.emit())
-	_buttons["quit"] = _make_button(column, "Quit", "QUIT", "ghost", UiTheme.FRACTURE, 16, 34.0)
+	_buttons["credits"] = _make_button(column, "Credits", "CREDITS", "ghost", UiTheme.FRACTURE, 17, 36.0)
+	(_buttons["credits"] as ShardButton).pressed.connect(func() -> void: credits_requested.emit())
+	_buttons["quit"] = _make_button(column, "Quit", "QUIT", "ghost", UiTheme.FRACTURE, 16, 32.0)
 	(_buttons["quit"] as ShardButton).pressed.connect(func() -> void: quit_requested.emit())
 	var mobile: bool = OS.has_feature("mobile") or DisplayServer.is_touchscreen_available()
 	(_buttons["quit"] as ShardButton).visible = not mobile

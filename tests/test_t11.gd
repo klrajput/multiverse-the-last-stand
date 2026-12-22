@@ -34,6 +34,7 @@ func _remove_test_files() -> void:
 func _cleanup() -> void:
 	_remove_test_files()
 	SaveSystem.save_path = _saved_path
+	Progression.instance.clear_date_pin()
 	Progression.instance.reload()
 
 
@@ -373,6 +374,7 @@ func test_daily_missions_selection_progress_and_reset() -> void:
 		check_eq(int(mission["progress"]), expected, "mission progress matches the run metrics: " + mission_id)
 		check_eq(int(mission["progress"]) <= int(mission["target"]), true, "mission progress never exceeds its target: " + mission_id)
 	var reopened := Progression.new()
+	reopened.pin_date(20261222)
 	reopened.setup()
 	check_eq(reopened.get_missions_date(), "20261222", "mission date survives reopen")
 	for mission in reopened.get_missions():
@@ -397,6 +399,7 @@ func test_daily_missions_selection_progress_and_reset() -> void:
 	check_eq(reopened.get_completed_mission_count(), 0, "switching days starts fresh")
 	# Finishing every mission over two runs grants each reward once.
 	var q := Progression.new()
+	q.pin_date(20261222)
 	q.setup()
 	q.ensure_daily(20261222)
 	var total_mission_credits: int = 0
@@ -444,6 +447,7 @@ func test_progress_survives_reopen_and_daily_bests() -> void:
 	check_eq(SaveSystem.get_file_version(), 1, "profile file has save version 1")
 	# Simulate closing and reopening the game: a brand-new Progression reads the file.
 	var reopened := Progression.new()
+	reopened.pin_date(20261222)
 	reopened.setup()
 	reopened.ensure_daily(20261222)
 	check_eq(reopened.get_player_xp(), int(snapshot["xp"]), "player XP survived reopen")
