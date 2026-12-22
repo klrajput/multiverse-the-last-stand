@@ -196,7 +196,7 @@ func _process(delta: float) -> void:
 	var speed: float = Vector2(_hero.velocity.x, _hero.velocity.z).length()
 	var move_speed: float = maxf(float(_hero.get_stats().get("move_speed", 8.0)), 0.1)
 	var wanted: String = "Idle"
-	if not _hero.is_on_floor():
+	if not _hero.replica_mode and not _hero.is_on_floor():
 		wanted = "Jump"
 	elif speed > move_speed * 0.72:
 		wanted = "Sprint"

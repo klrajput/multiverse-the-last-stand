@@ -5,11 +5,16 @@ extends RefCounted
 const COMBAT_DATA_PATH: String = "res://data/combat.json"
 const FEEL_DATA_PATH: String = "res://data/feel.json"
 
+## T13: clients run predicted movement/abilities locally; when this is false
+## CombatSystem only updates nothing (the LAN host owns all damage and health).
+static var local_authority: bool = true
 static var _combat_data: Dictionary = {}
 static var _feel_data: Dictionary = {}
 
 
 static func apply_damage(target: Node, amount: float, source: Node = null, info: Dictionary = {}) -> float:
+	if not local_authority:
+		return 0.0
 	if target == null or amount <= 0.0:
 		return 0.0
 	if not target.has_method("get_health"):

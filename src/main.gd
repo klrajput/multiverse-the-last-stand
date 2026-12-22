@@ -29,6 +29,9 @@ var _pause_menu: PauseMenu
 var _break_reminder: BreakReminder
 var _survival: SurvivalMode
 var _arena_mode: ArenaMode
+var _lan_lobby: LanLobbyUI
+var _lan_session: LanSession
+var _lan_client: LanArenaClient
 var _enemies_root: Node3D
 var _stage_hero: Hero
 var _stage_camera: Camera3D
@@ -42,6 +45,16 @@ var _paused: bool = false
 var _play_time: float = 0.0
 var _hitstop_end_ms: int = 0
 var _slowmo_end_ms: int = 0
+var _lan_auto_start: bool = false
+var _lan_requested_host: bool = false
+var _lan_requested_join: String = ""
+var _lan_requested_port: int = -1
+var _lan_hero: String = ""
+var _lan_difficulty: String = "normal"
+var _lan_duration: float = -1.0
+var _lan_selftest: bool = false
+var _lan_selftest_quit_at: int = 0
+var _lan_result_printed: bool = false
 
 
 func _ready() -> void:
@@ -53,6 +66,27 @@ func _ready() -> void:
 	for argument in args:
 		if argument.begins_with("--hero="):
 			_requested_hero = argument.trim_prefix("--hero=")
+		elif argument.begins_with("--lan-hero="):
+			_lan_hero = argument.trim_prefix("--lan-hero=")
+		elif argument == "--lan-host":
+			_lan_requested_host = true
+		elif argument.begins_with("--lan-host="):
+			_lan_requested_host = true
+			_lan_requested_port = int(argument.trim_prefix("--lan-host="))
+		elif argument.begins_with("--lan-join="):
+			var target: String = argument.trim_prefix("--lan-join=")
+			var pieces: PackedStringArray = target.split(":")
+			_lan_requested_join = pieces[0] if pieces.size() > 0 else "127.0.0.1"
+			if pieces.size() > 1:
+				_lan_requested_port = int(pieces[1])
+		elif argument == "--lan-auto":
+			_lan_auto_start = true
+		elif argument.begins_with("--lan-difficulty="):
+			_lan_difficulty = argument.trim_prefix("--lan-difficulty=")
+		elif argument.begins_with("--lan-duration="):
+			_lan_duration = float(argument.trim_prefix("--lan-duration="))
+		elif argument == "--lan-selftest":
+			_lan_selftest = true
 	_arena_data = _load_json(ARENA_DATA_PATH, "arena")
 	_feel = _load_json(FEEL_DATA_PATH, "feel")
 	NeoEarthMap.build_environment(self, _arena_data)
@@ -68,7 +102,16 @@ func _ready() -> void:
 	EventBus.instance.draft_closed.connect(_on_draft_closed)
 	_apply_audio_settings()
 	_apply_graphics_preset()
-	if _requested_hero != "":
+	if _lan_requested_host or _lan_requested_join != "":
+		_open_main_menu()
+		_open_lan_lobby()
+		var lan_hero: String = _lan_hero if _lan_hero != "" else (_requested_hero if _requested_hero != "" else "volt")
+		var lan_port: int = _lan_requested_port if _lan_requested_port > 0 else LanProtocol.DEFAULT_PORT
+		if _lan_requested_host:
+			_on_lan_host_requested(lan_port, lan_hero)
+		else:
+			_on_lan_join_requested(_lan_requested_join, lan_port, lan_hero)
+	elif _requested_hero != "":
 		_start_run(_requested_hero, bool(_run_options.get("daily", false)))
 	elif DisplayServer.get_name() == "headless":
 		_start_run("volt", bool(_run_options.get("daily", false)))
@@ -81,6 +124,10 @@ func _physics_process(delta: float) -> void:
 	if command == null:
 		return
 	if _state == "menu":
+		if _lan_lobby != null and _lan_lobby.is_open():
+			if command.pause:
+				_open_main_menu()
+			return
 		if _collection_page != null and _collection_page.is_open():
 			if command.pause:
 				_collection_page.close()
@@ -114,6 +161,29 @@ func _physics_process(delta: float) -> void:
 	if _paused:
 		if command.pause:
 			_resume_run()
+		return
+	if _lan_client != null:
+		if command.pause and not _lan_client.is_finished():
+			_open_pause()
+			return
+		if _lan_client.is_finished():
+			_camera_rig.apply_look(Vector2.ZERO)
+			_hero.camera_yaw = _camera_rig.yaw
+			_hero.apply_command(InputCommand.new())
+			return
+		_camera_rig.apply_look(command.look * GameSettings.look_sensitivity)
+		_hero.camera_yaw = _camera_rig.yaw
+		if _lan_client.is_local_dead():
+			_hero.apply_command(InputCommand.new())
+			return
+		if _lan_selftest:
+			# Headless smoke test: walk forward so the host sees remote input and the
+			# client's predicted position can be compared with the host's.
+			command.move = Vector2(0.0, 1.0)
+			command.look = Vector2.ZERO
+			_hero.camera_yaw = _camera_rig.yaw
+		_hero.apply_command(command)
+		_lan_client.send_input(command, _hero.camera_yaw)
 		return
 	if _arena_mode != null:
 		if command.pause and _arena_mode.accepts_input():
@@ -159,7 +229,20 @@ func _build_menus() -> void:
 	_main_menu.daily_requested.connect(_on_menu_daily)
 	_main_menu.collection_requested.connect(_on_menu_collection)
 	_main_menu.settings_requested.connect(_on_menu_settings)
+	_main_menu.lan_requested.connect(_on_menu_lan)
 	_main_menu.quit_requested.connect(_on_menu_quit)
+
+	_lan_lobby = LanLobbyUI.new()
+	_lan_lobby.name = "LanLobbyUI"
+	add_child(_lan_lobby)
+	_lan_lobby.host_requested.connect(_on_lan_host_requested)
+	_lan_lobby.join_requested.connect(_on_lan_join_requested)
+	_lan_lobby.leave_requested.connect(_on_lan_leave_requested)
+	_lan_lobby.start_requested.connect(_on_lan_start_requested)
+	_lan_lobby.hero_changed.connect(_on_lan_hero_changed)
+	_lan_lobby.difficulty_changed.connect(_on_lan_difficulty_changed)
+	_lan_lobby.ready_changed.connect(_on_lan_ready_changed)
+	_lan_lobby.back_requested.connect(_on_lan_back_requested)
 
 	_hero_select = HeroSelect.new()
 	_hero_select.name = "HeroSelect"
@@ -228,8 +311,12 @@ func _open_main_menu() -> void:
 		_hero_select.hide_select()
 	if _collection_page != null:
 		_collection_page.hide_page()
+	if _lan_lobby != null:
+		_lan_lobby.close()
+	_close_lan_session()
 	if _main_menu != null:
 		_main_menu.hide_menu()
+		_main_menu.clear_notice()
 	if _settings_panel != null and _settings_panel.is_open():
 		_settings_panel.hide_panel()
 	_ensure_stage()
@@ -266,6 +353,7 @@ func _on_menu_settings() -> void:
 
 
 func _on_menu_quit() -> void:
+	_close_lan_session()
 	if DisplayServer.get_name() != "headless":
 		get_tree().quit()
 
@@ -355,6 +443,9 @@ func _start_run(selected_hero: String, daily: bool = false) -> void:
 func _teardown_run() -> void:
 	_unpause_tree()
 	_paused = false
+	CombatSystem.local_authority = true
+	_detach(_lan_client)
+	_lan_client = null
 	_detach(_arena_mode)
 	_arena_mode = null
 	_detach(_survival)
@@ -379,6 +470,13 @@ func _return_to_menu() -> void:
 	_open_main_menu()
 
 
+func _return_to_menu_with_notice(notice: String) -> void:
+	_teardown_run()
+	_open_main_menu()
+	if _main_menu != null:
+		_main_menu.show_notice(notice)
+
+
 func _detach(node: Node) -> void:
 	if node == null or not is_instance_valid(node):
 		return
@@ -388,7 +486,7 @@ func _detach(node: Node) -> void:
 
 
 func _apply_run_process_modes() -> void:
-	for node in [_hero, _camera_rig, _hud, _survival, _arena_mode, _enemies_root, _audio, _particle_pool]:
+	for node in [_hero, _camera_rig, _hud, _survival, _arena_mode, _lan_client, _enemies_root, _audio, _particle_pool]:
 		if node != null and is_instance_valid(node):
 			node.process_mode = Node.PROCESS_MODE_PAUSABLE
 
@@ -433,8 +531,13 @@ func _build_survival() -> void:
 func _pause_subtitle() -> String:
 	if _hero == null:
 		return ""
+	if _lan_client != null:
+		var lan_left: int = int(ceil(_lan_client.get_time_left()))
+		return "LAN ARENA · %d:%02d LEFT · P%d" % [lan_left / 60, lan_left % 60, _lan_client.get_local_slot() + 1]
 	if _arena_mode != null:
 		var seconds_left: int = int(ceil(_arena_mode.get_time_left()))
+		if _lan_session != null and _lan_session.is_host:
+			return "LAN ARENA · %d:%02d LEFT · HOST" % [seconds_left / 60, seconds_left % 60]
 		return "ARENA · %d:%02d LEFT · %s BOTS" % [seconds_left / 60, seconds_left % 60, _arena_mode.get_difficulty_label()]
 	if _survival == null:
 		return ""
@@ -452,7 +555,9 @@ func _open_pause() -> void:
 	if _state != "run" or _paused or _hero == null or not is_instance_valid(_hero):
 		return
 	var can_pause: bool = false
-	if _arena_mode != null:
+	if _lan_client != null:
+		can_pause = not _lan_client.is_finished()
+	elif _arena_mode != null:
 		can_pause = _arena_mode.accepts_input()
 	elif _survival != null:
 		can_pause = _survival.accepts_input()
@@ -476,7 +581,9 @@ func _restart_from_pause() -> void:
 	get_tree().paused = false
 	_pause_menu.hide_menu()
 	_play_time = 0.0
-	if _arena_mode != null:
+	if _lan_client != null:
+		_lan_client.request_restart()
+	elif _arena_mode != null:
 		_arena_mode.restart_match()
 	elif _survival != null:
 		_survival.restart()
@@ -608,12 +715,18 @@ func _build_feedback() -> void:
 
 
 func _process(delta: float) -> void:
+	if _lan_selftest_quit_at > 0 and Time.get_ticks_msec() >= _lan_selftest_quit_at:
+		_lan_selftest_quit_at = 0
+		get_tree().quit()
+		return
 	_apply_time_scale()
 	if _state != "run" and _stage_hero != null and is_instance_valid(_stage_hero) and not _stage_hero.is_dead():
 		_stage_hero.rotation.y += STAGE_ROTATION_SPEED * delta
 	if _state == "run" and not _paused:
 		var active: bool = false
-		if _arena_mode != null and is_instance_valid(_arena_mode):
+		if _lan_client != null and is_instance_valid(_lan_client):
+			active = not _lan_client.is_finished()
+		elif _arena_mode != null and is_instance_valid(_arena_mode):
 			active = _arena_mode.accepts_input()
 		elif _survival != null and is_instance_valid(_survival):
 			var phase: String = _survival.get_phase()
@@ -661,7 +774,7 @@ func _on_damage_dealt(_target: Node, _amount: float, info: Dictionary) -> void:
 			var burst_position: Vector3 = info.get("position", Vector3.ZERO) + Vector3(0.0, 1.0, 0.0)
 			_particle_pool.burst(burst_position, color, params)
 	var player_involved: bool = true
-	if _arena_mode != null and _hero != null and is_instance_valid(_hero):
+	if (_arena_mode != null or _lan_client != null) and _hero != null and is_instance_valid(_hero):
 		player_involved = _target == _hero or info.get("source") == _hero
 	if _camera_rig != null and player_involved:
 		var shake: Dictionary = _feel.get("camera_shake", {})
@@ -678,8 +791,9 @@ func _on_damage_dealt(_target: Node, _amount: float, info: Dictionary) -> void:
 	_apply_time_scale()
 
 
-func _on_game_finished(_victory: bool) -> void:
+func _on_game_finished(victory: bool) -> void:
 	_release_mouse()
+	_maybe_print_lan_result(victory)
 
 
 func _on_draft_opened() -> void:
@@ -711,6 +825,393 @@ func _on_ability_used(hero: Node, slot: String) -> void:
 	if DisplayServer.get_name() != "headless":
 		_slowmo_end_ms = maxi(_slowmo_end_ms, Time.get_ticks_msec() + int(float(_feel.get("slowmo_duration", 0.6)) * 1000.0))
 		_apply_time_scale()
+
+
+
+# ------------------------------- LAN Arena (T13) -------------------------------
+
+
+func _on_menu_lan() -> void:
+	_open_lan_lobby()
+
+
+func _open_lan_lobby() -> void:
+	_state = "menu"
+	_paused = false
+	_unpause_tree()
+	if _main_menu != null:
+		_main_menu.hide_menu()
+	if _hero_select != null:
+		_hero_select.hide_select()
+	if _collection_page != null:
+		_collection_page.hide_page()
+	if _pause_menu != null:
+		_pause_menu.hide_menu()
+	_ensure_stage()
+	if _lan_lobby != null:
+		_lan_lobby.open()
+	_release_mouse()
+
+
+func _ensure_lan_session() -> LanSession:
+	if _lan_session != null and is_instance_valid(_lan_session):
+		return _lan_session
+	_lan_session = LanSession.new()
+	_lan_session.name = "LanSession"
+	add_child(_lan_session)
+	_lan_session.lobby_changed.connect(_on_lan_lobby_changed)
+	_lan_session.joined.connect(_on_lan_joined)
+	_lan_session.join_failed.connect(_on_lan_join_failed)
+	_lan_session.match_started.connect(_on_lan_match_started)
+	_lan_session.input_received.connect(_on_lan_input_received)
+	_lan_session.snapshot_received.connect(_on_lan_snapshot_received)
+	_lan_session.event_received.connect(_on_lan_event_received)
+	_lan_session.restart_received.connect(_on_lan_restart_received)
+	_lan_session.restart_requested_by_peer.connect(_on_lan_restart_requested)
+	_lan_session.peer_left.connect(_on_lan_peer_left)
+	_lan_session.host_left.connect(_on_lan_host_left)
+	return _lan_session
+
+
+func _close_lan_session() -> void:
+	if _lan_session != null and is_instance_valid(_lan_session):
+		_lan_session.close()
+		_detach(_lan_session)
+	_lan_session = null
+
+
+func _on_lan_host_requested(port: int, hero_id: String) -> void:
+	if _state == "run":
+		return
+	var session: LanSession = _ensure_lan_session()
+	var chosen: String = hero_id if LanRoster.HERO_IDS.has(hero_id) else "volt"
+	if not session.host_game(port, chosen):
+		return
+	if _lan_lobby != null:
+		_lan_lobby.set_status("Hosting on port %d — share your LAN IP with players on the same Wi-Fi." % session.get_port())
+		_lan_lobby.apply_lobby(session.roster.to_dict(), 0, true)
+	if _lan_difficulty != session.roster.difficulty and LanRoster.DIFFICULTIES.has(_lan_difficulty):
+		session.set_difficulty(_lan_difficulty)
+	_lan_hero = chosen
+
+
+func _on_lan_join_requested(address: String, port: int, hero_id: String) -> void:
+	if _state == "run":
+		return
+	var session: LanSession = _ensure_lan_session()
+	var chosen: String = hero_id if LanRoster.HERO_IDS.has(hero_id) else "volt"
+	if _lan_lobby != null:
+		_lan_lobby.set_status("Connecting to %s:%d …" % [address, port])
+	if not session.join_game(address, port, chosen):
+		return
+	_lan_hero = chosen
+
+
+func _on_lan_lobby_changed(state: Dictionary) -> void:
+	if _lan_session == null or not is_instance_valid(_lan_session):
+		return
+	if _lan_lobby != null and _lan_lobby.is_open():
+		_lan_lobby.apply_lobby(state, _lan_session.my_slot, _lan_session.is_host)
+		var players: int = _lan_session.roster.peer_count()
+		if _lan_session.is_host:
+			_lan_lobby.set_status("Lobby: %d / 4 players. Empty slots become bots. Start when everyone is ready." % players)
+		else:
+			_lan_lobby.set_status("Lobby: %d / 4 players. Pick a hero and press READY." % players)
+	if _lan_auto_start:
+		if _lan_session.is_host:
+			if not _lan_session.in_match and _lan_session.roster.client_count() >= 1 and _lan_session.roster.can_start():
+				_on_lan_start_requested()
+		elif _lan_session.my_slot >= 0 and not _lan_session.in_match:
+			var own: Dictionary = _lan_session.roster.slots[_lan_session.my_slot]
+			if not bool(own.get("ready", false)):
+				_lan_session.set_ready(true)
+
+
+func _on_lan_joined(slot: int) -> void:
+	if _lan_lobby != null:
+		_lan_lobby.set_status("Joined as P%d — waiting for the host to start." % (slot + 1))
+
+
+func _on_lan_join_failed(reason: String) -> void:
+	_close_lan_session()
+	if _lan_lobby != null:
+		_lan_lobby.open()
+		_lan_lobby.set_status(reason, true)
+
+
+func _on_lan_hero_changed(hero_id: String) -> void:
+	if _lan_session == null or not is_instance_valid(_lan_session):
+		return
+	_lan_session.set_my_hero(hero_id)
+	_lan_hero = hero_id
+
+
+func _on_lan_difficulty_changed(difficulty: String) -> void:
+	if _lan_session == null or not is_instance_valid(_lan_session):
+		return
+	_lan_session.set_difficulty(difficulty)
+
+
+func _on_lan_ready_changed(ready: bool) -> void:
+	if _lan_session == null or not is_instance_valid(_lan_session):
+		return
+	_lan_session.set_ready(ready)
+
+
+func _on_lan_start_requested() -> void:
+	if _lan_session == null or not is_instance_valid(_lan_session):
+		return
+	if not _lan_session.host_start_match(_lan_duration):
+		if _lan_lobby != null:
+			_lan_lobby.set_status("Waiting for every player to ready up.", true)
+
+
+func _on_lan_leave_requested() -> void:
+	_open_main_menu()
+
+
+func _on_lan_back_requested() -> void:
+	_open_main_menu()
+
+
+func _on_lan_match_started(config: Dictionary) -> void:
+	if _lan_session == null or not is_instance_valid(_lan_session):
+		return
+	if _lan_session.is_host:
+		_start_lan_arena_host(config)
+	else:
+		_start_lan_arena_client(config)
+
+
+func _hide_front_end_for_run() -> void:
+	if _main_menu != null:
+		_main_menu.hide_menu()
+	if _hero_select != null:
+		_hero_select.hide_select()
+	if _collection_page != null:
+		_collection_page.hide_page()
+	if _lan_lobby != null:
+		_lan_lobby.close()
+	if _stage_hero != null and is_instance_valid(_stage_hero):
+		_detach(_stage_hero)
+		_stage_hero = null
+	if _stage_camera != null and is_instance_valid(_stage_camera):
+		_detach(_stage_camera)
+		_stage_camera = null
+
+
+func _start_lan_arena_host(config: Dictionary) -> void:
+	if _state == "run" and _hero != null and is_instance_valid(_hero):
+		return
+	_state = "run"
+	_paused = false
+	_play_time = 0.0
+	CombatSystem.local_authority = true
+	var host_hero: String = "volt"
+	var remote_fighters: Array[Dictionary] = []
+	var slots: Variant = config.get("slots", [])
+	if slots is Array:
+		for entry_raw: Variant in slots:
+			if not (entry_raw is Dictionary):
+				continue
+			var entry: Dictionary = entry_raw
+			var slot: int = int(entry.get("slot", 0))
+			if slot == 0:
+				host_hero = String(entry.get("hero_id", "volt"))
+			elif not bool(entry.get("is_bot", true)):
+				remote_fighters.append({
+					"slot": slot,
+					"peer_id": int(entry.get("peer_id", 0)),
+					"hero_id": String(entry.get("hero_id", "volt")),
+					"name": String(entry.get("name", "P%d" % (slot + 1))),
+				})
+	_hide_front_end_for_run()
+	_run_options = {"daily": false, "lan": true, "arena": true}
+	_build_hero(host_hero)
+	_build_camera()
+	_build_hud()
+	_arena_mode = ArenaMode.new()
+	_arena_mode.name = "ArenaMatch"
+	add_child(_arena_mode)
+	_arena_mode.snapshot_ready.connect(_on_lan_snapshot_ready)
+	_arena_mode.event_occurred.connect(_on_lan_event_occurred)
+	_arena_mode.restarted.connect(_on_lan_arena_restarted)
+	_arena_mode.menu_requested.connect(_on_lan_match_menu_requested)
+	var options: Dictionary = {
+		"difficulty": String(config.get("difficulty", "normal")),
+		"networked": true,
+		"remote_fighters": remote_fighters,
+		"seed": int(config.get("seed", 0)),
+		"host_peer_id": 1,
+	}
+	var configured_duration: float = float(config.get("duration", -1.0))
+	if configured_duration > 0.0:
+		options["duration"] = configured_duration
+	_arena_mode.setup(_hero, options)
+	_apply_run_process_modes()
+	_apply_graphics_preset()
+	_capture_mouse()
+	if _lan_selftest:
+		print("LAN_STARTED role=host slot=0 hero=%s fighters=%d difficulty=%s remote=%d" % [host_hero, _arena_mode.get_fighter_count(), _arena_mode.get_difficulty(), remote_fighters.size()])
+
+
+func _start_lan_arena_client(config: Dictionary) -> void:
+	if _state == "run" and _hero != null and is_instance_valid(_hero):
+		return
+	if _lan_session == null or not is_instance_valid(_lan_session):
+		return
+	_state = "run"
+	_paused = false
+	_play_time = 0.0
+	var local_slot: int = _lan_session.my_slot
+	var local_hero_id: String = "volt"
+	var slots: Variant = config.get("slots", [])
+	if slots is Array:
+		for entry_raw: Variant in slots:
+			if entry_raw is Dictionary and int((entry_raw as Dictionary).get("slot", -1)) == local_slot:
+				local_hero_id = String((entry_raw as Dictionary).get("hero_id", "volt"))
+				break
+	CombatSystem.local_authority = false
+	_hide_front_end_for_run()
+	_run_options = {"daily": false, "lan": true, "arena": true}
+	_build_hero(local_hero_id)
+	_build_camera()
+	_build_hud()
+	_lan_client = LanArenaClient.new()
+	_lan_client.name = "LanArena"
+	add_child(_lan_client)
+	_lan_client.menu_requested.connect(_on_lan_match_menu_requested)
+	_lan_client.setup(_hero, local_slot, config, _lan_session)
+	_camera_rig.yaw = _lan_client.get_local_spawn_yaw()
+	_hero.camera_yaw = _lan_client.get_local_spawn_yaw()
+	_apply_run_process_modes()
+	_apply_graphics_preset()
+	_capture_mouse()
+	if _lan_selftest:
+		print("LAN_STARTED role=client slot=%d hero=%s fighters=%d" % [local_slot, local_hero_id, _lan_client.get_current_standings().size()])
+
+
+func _on_lan_match_menu_requested() -> void:
+	_return_to_menu()
+
+
+func _on_lan_snapshot_ready(payload: Dictionary) -> void:
+	if _lan_session != null and is_instance_valid(_lan_session) and _lan_session.is_host:
+		_lan_session.send_snapshot(LanProtocol.encode_snapshot(payload))
+
+
+func _on_lan_event_occurred(event: Dictionary) -> void:
+	if _lan_session != null and is_instance_valid(_lan_session) and _lan_session.is_host:
+		var wire_event: Dictionary = event
+		if String(event.get("kind", "")) == "final" and event.get("snapshot") is Dictionary:
+			wire_event = event.duplicate()
+			wire_event["snapshot"] = LanProtocol.encode_snapshot(event["snapshot"] as Dictionary)
+		_lan_session.send_event(wire_event)
+
+
+func _on_lan_arena_restarted() -> void:
+	if _lan_session != null and is_instance_valid(_lan_session) and _lan_session.is_host and _lan_session.in_match:
+		_lan_session.notify_restart()
+
+
+func _on_lan_input_received(slot: int, payload: Dictionary) -> void:
+	if _arena_mode != null and is_instance_valid(_arena_mode) and _arena_mode.is_networked():
+		_arena_mode.apply_remote_input(slot, payload)
+
+
+func _on_lan_snapshot_received(payload: Dictionary) -> void:
+	if _lan_client != null and is_instance_valid(_lan_client):
+		_lan_client.apply_snapshot(LanProtocol.decode_snapshot(payload))
+
+
+func _on_lan_event_received(event: Dictionary) -> void:
+	if _lan_client != null and is_instance_valid(_lan_client):
+		var decoded: Dictionary = event
+		if String(event.get("kind", "")) == "final" and event.get("snapshot") is Dictionary:
+			decoded = event.duplicate()
+			decoded["snapshot"] = LanProtocol.decode_snapshot(event["snapshot"] as Dictionary)
+		_lan_client.apply_event(decoded)
+
+
+func _on_lan_restart_received() -> void:
+	if _lan_client != null and is_instance_valid(_lan_client):
+		_lan_client.apply_restart()
+
+
+func _on_lan_restart_requested(_peer_id: int) -> void:
+	if _arena_mode != null and is_instance_valid(_arena_mode) and _arena_mode.is_networked():
+		_arena_mode.restart_match()
+
+
+func _on_lan_peer_left(peer_id: int, slot: int, in_match: bool) -> void:
+	if _lan_selftest:
+		print("LAN_PEER_LEFT peer=%d slot=%d in_match=%s" % [peer_id, slot, str(in_match)])
+	if in_match and slot >= 1 and _arena_mode != null and is_instance_valid(_arena_mode) and _arena_mode.is_networked():
+		var swapped: bool = _arena_mode.replace_remote_with_bot(slot)
+		if _lan_selftest:
+			print("LAN_BOT_TAKEOVER slot=%d ok=%s" % [slot, str(swapped)])
+		if _lan_lobby != null:
+			_lan_lobby.set_status("P%d disconnected — a bot took over their fighter." % (slot + 1), true)
+	elif _lan_lobby != null and _lan_lobby.is_open() and _lan_session != null and is_instance_valid(_lan_session):
+		_lan_lobby.apply_lobby(_lan_session.roster.to_dict(), _lan_session.my_slot, _lan_session.is_host)
+
+
+func _on_lan_host_left() -> void:
+	if _lan_session != null and is_instance_valid(_lan_session):
+		_lan_session.in_match = false
+		if _state == "run" or _lan_client != null:
+			_return_to_menu_with_notice("Host disconnected — the LAN match ended.")
+			return
+		_close_lan_session()
+	if _lan_lobby != null and _lan_lobby.is_open():
+		_lan_lobby.open()
+		_lan_lobby.set_status("Host closed the lobby.", true)
+	else:
+		if _main_menu != null:
+			_main_menu.show_notice("Host disconnected.")
+
+
+func _maybe_print_lan_result(victory: bool) -> void:
+	if not _lan_selftest or _lan_result_printed:
+		return
+	if _lan_session == null or not is_instance_valid(_lan_session):
+		return
+	var role: String = "host" if _lan_session.is_host else "client"
+	var standings: Array[Dictionary] = []
+	var slot: int = 0
+	var hero_id: String = _hero.hero_id if _hero != null and is_instance_valid(_hero) else "?"
+	if _arena_mode != null and is_instance_valid(_arena_mode):
+		standings = _arena_mode.get_standings()
+		slot = 0
+	elif _lan_client != null and is_instance_valid(_lan_client):
+		standings = _lan_client.get_current_standings()
+		slot = _lan_client.get_local_slot()
+	if standings.is_empty():
+		return
+	_lan_result_printed = true
+	var rank: int = 1
+	var kills: int = 0
+	var deaths: int = 0
+	var total_kills: int = 0
+	var lines: Array[String] = []
+	for i in standings.size():
+		var entry: Dictionary = standings[i]
+		total_kills += int(entry["kills"])
+		if bool(entry["is_player"]):
+			rank = i + 1
+			kills = int(entry["kills"])
+			deaths = int(entry["deaths"])
+		lines.append("%s:%dK/%dD" % [String(entry["display"]), int(entry["kills"]), int(entry["deaths"])])
+	print("LAN_RESULT role=%s slot=%d hero=%s finished=true victory=%s fighters=%d rank=%d kills=%d deaths=%d total_kills=%d standings=%s" % [role, slot, hero_id, str(victory), standings.size(), rank, kills, deaths, total_kills, "|".join(lines)])
+	if _arena_mode != null and is_instance_valid(_arena_mode) and _lan_session.is_host:
+		var remote_heroes: Array[Hero] = _arena_mode.get_fighter_heroes()
+		if remote_heroes.size() > 1:
+			var remote_pos: Vector3 = remote_heroes[1].global_position
+			print("LAN_POS role=host slot=1 pos=%.2f,%.2f,%.2f" % [remote_pos.x, remote_pos.y, remote_pos.z])
+	elif _lan_client != null and is_instance_valid(_lan_client) and _hero != null and is_instance_valid(_hero):
+		var local_pos: Vector3 = _hero.global_position
+		print("LAN_POS role=client slot=%d pos=%.2f,%.2f,%.2f" % [_lan_client.get_local_slot(), local_pos.x, local_pos.y, local_pos.z])
+	_lan_selftest_quit_at = Time.get_ticks_msec() + (2500 if _lan_session.is_host else 900)
 
 
 func _build_input() -> void:

@@ -5,6 +5,7 @@ extends CanvasLayer
 
 signal play_requested
 signal arena_requested
+signal lan_requested
 signal daily_requested
 signal collection_requested
 signal settings_requested
@@ -14,6 +15,7 @@ var _root: Control
 var _open: bool = false
 var _buttons: Dictionary = {}
 var _profile_label: Label
+var _notice_label: Label
 
 
 func _ready() -> void:
@@ -42,6 +44,21 @@ func _refresh_profile() -> void:
 
 func get_profile_text() -> String:
 	return _profile_label.text if _profile_label != null else ""
+
+
+func show_notice(text: String) -> void:
+	if _notice_label == null:
+		return
+	_notice_label.text = text
+	_notice_label.visible = text != ""
+
+
+func clear_notice() -> void:
+	show_notice("")
+
+
+func get_notice_text() -> String:
+	return _notice_label.text if _notice_label != null else ""
 
 
 func hide_menu() -> void:
@@ -118,20 +135,29 @@ func _build() -> void:
 	_profile_label.add_theme_font_override("font", UiTheme.bold_font())
 	column.add_child(_profile_label)
 
+	_notice_label = UiTheme.label("", 14, UiTheme.VOLT, false, 4)
+	_notice_label.name = "NoticeLine"
+	_notice_label.add_theme_font_override("font", UiTheme.bold_font())
+	_notice_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_notice_label.visible = false
+	column.add_child(_notice_label)
+
 	var spacer := Control.new()
 	spacer.name = "Spacer"
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(spacer)
 
-	_buttons["play"] = _make_button(column, "Play", "PLAY", "primary", UiTheme.VOLT, 24, 48.0)
+	_buttons["play"] = _make_button(column, "Play", "PLAY", "primary", UiTheme.VOLT, 23, 46.0)
 	(_buttons["play"] as ShardButton).pressed.connect(func() -> void: play_requested.emit())
-	_buttons["arena"] = _make_button(column, "Arena", "ARENA · 4 PLAYER FFA", "secondary", UiTheme.FRACTURE, 19, 44.0)
+	_buttons["arena"] = _make_button(column, "Arena", "ARENA · 4 PLAYER FFA", "secondary", UiTheme.FRACTURE, 19, 40.0)
 	(_buttons["arena"] as ShardButton).pressed.connect(func() -> void: arena_requested.emit())
-	_buttons["daily"] = _make_button(column, "Daily", "DAILY RIFT", "secondary", UiTheme.PHANTOM, 19, 42.0)
+	_buttons["lan"] = _make_button(column, "Lan", "LAN ARENA · HOST / JOIN", "secondary", UiTheme.VOLT, 18, 40.0)
+	(_buttons["lan"] as ShardButton).pressed.connect(func() -> void: lan_requested.emit())
+	_buttons["daily"] = _make_button(column, "Daily", "DAILY RIFT", "secondary", UiTheme.PHANTOM, 19, 40.0)
 	(_buttons["daily"] as ShardButton).pressed.connect(func() -> void: daily_requested.emit())
-	_buttons["collection"] = _make_button(column, "Collection", "COLLECTION", "secondary", UiTheme.FRACTURE, 19, 42.0)
+	_buttons["collection"] = _make_button(column, "Collection", "COLLECTION", "secondary", UiTheme.FRACTURE, 19, 40.0)
 	(_buttons["collection"] as ShardButton).pressed.connect(func() -> void: collection_requested.emit())
-	_buttons["settings"] = _make_button(column, "Settings", "SETTINGS", "secondary", UiTheme.FRACTURE, 19, 42.0)
+	_buttons["settings"] = _make_button(column, "Settings", "SETTINGS", "secondary", UiTheme.FRACTURE, 19, 40.0)
 	(_buttons["settings"] as ShardButton).pressed.connect(func() -> void: settings_requested.emit())
 	_buttons["quit"] = _make_button(column, "Quit", "QUIT", "ghost", UiTheme.FRACTURE, 16, 34.0)
 	(_buttons["quit"] as ShardButton).pressed.connect(func() -> void: quit_requested.emit())

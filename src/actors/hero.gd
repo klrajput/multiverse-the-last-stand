@@ -26,6 +26,7 @@ const ABILITY_SCRIPTS: Dictionary = {
 
 var hero_id: String = "volt"
 var camera_yaw: float = 0.0
+var replica_mode: bool = false
 
 var _movement: Dictionary = {}
 var _stats: Dictionary = {}
@@ -104,6 +105,47 @@ func get_color() -> Color:
 
 func get_health() -> Health:
 	return _health
+
+
+# ------------------------------- network replicas (T13 LAN) -------------------------------
+
+
+func set_replica_mode(enabled: bool) -> void:
+	replica_mode = enabled
+	if enabled:
+		collision_layer = 0
+		collision_mask = 0
+		velocity = Vector3.ZERO
+		apply_command(InputCommand.new())
+		set_physics_process(false)
+	else:
+		collision_layer = CollisionLayers.COMBATANT
+		collision_mask = CollisionLayers.WORLD
+		set_physics_process(true)
+
+
+func set_replica_dead(dead: bool) -> void:
+	_dead = dead
+	if dead:
+		velocity = Vector3.ZERO
+		apply_command(InputCommand.new())
+
+
+func set_network_hp(current: float, maximum: float) -> void:
+	if _health == null:
+		return
+	_health.max_hp = maxf(maximum, 1.0)
+	_health.current_hp = clampf(current, 0.0, _health.max_hp)
+	_health.is_dead = _health.current_hp <= 0.0
+
+
+func set_replica_state(world_position: Vector3, yaw: float, velocity_hint: Vector3, dead: bool) -> void:
+	global_position = world_position
+	rotation.y = yaw
+	camera_yaw = yaw
+	velocity = Vector3.ZERO if dead else velocity_hint
+	set_replica_dead(dead)
+	visible = not dead
 
 
 func get_ability(slot: String) -> Ability:

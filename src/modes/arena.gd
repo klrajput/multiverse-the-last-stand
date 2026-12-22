@@ -5,6 +5,11 @@ extends Node
 ## through BotBrain -> InputCommand; every hit still goes through CombatSystem.
 
 signal menu_requested
+## T13 LAN: the host broadcasts snapshots/events through LanSession and can swap a
+## disconnected client's fighter to a bot without restarting the match.
+signal snapshot_ready(payload: Dictionary)
+signal event_occurred(event: Dictionary)
+signal restarted()
 
 const MATCH_DATA_PATH: String = "res://data/arena_match.json"
 const HEROES_DATA_PATH: String = "res://data/heroes.json"
@@ -32,6 +37,11 @@ var _auto_player: bool = false
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _kill_feed: Array[Dictionary] = []
 var _seed_base: int = 0
+var _networked: bool = false
+var _remote_move: Dictionary = {}
+var _remote_yaw: Dictionary = {}
+var _remote_actions: Dictionary = {}
+var _snapshot_left: float = 0.0
 
 
 func setup(player_hero: Hero, options: Dictionary = {}) -> void:
@@ -47,6 +57,7 @@ func setup(player_hero: Hero, options: Dictionary = {}) -> void:
 	_respawn_invulnerable = float(options.get("respawn_invulnerable", _config.get("respawn_invulnerable", 1.5)))
 	_first_spawn_invulnerable = float(options.get("first_spawn_invulnerable", _config.get("first_spawn_invulnerable", 1.0)))
 	_auto_player = bool(options.get("auto_player", false))
+	_networked = bool(options.get("networked", false))
 	_seed_base = int(options.get("seed", 0))
 	if _seed_base != 0:
 		_rng.seed = _seed_base
@@ -75,17 +86,39 @@ func setup(player_hero: Hero, options: Dictionary = {}) -> void:
 	_fighters.clear()
 	_player_fighter = _make_player_fighter()
 	_fighters.append(_player_fighter)
+	# Slot 1..3: remote humans from the LAN lobby list, otherwise bots fill the slot.
+	var remote_by_slot: Dictionary = {}
+	var remote_entries: Variant = options.get("remote_fighters", [])
+	if remote_entries is Array:
+		for entry: Variant in remote_entries:
+			if entry is Dictionary:
+				remote_by_slot[int((entry as Dictionary).get("slot", -1))] = entry
 	var bot_heroes: Array = _config.get("bot_heroes", ["volt", "titan", "phantom"])
 	var bot_names: Array = _config.get("bot_names", ["BOT VOLT", "BOT TITAN", "BOT PHANTOM"])
-	for i in bot_heroes.size():
-		var hero_id: String = String(bot_heroes[i])
-		var bot := Hero.new()
-		bot.name = "Bot_" + hero_id.capitalize()
-		bot.hero_id = hero_id
-		_fight_root.add_child(bot)
-		var display_name: String = String(bot_names[i]) if i < bot_names.size() else "BOT " + hero_id.to_upper()
-		var fighter: Dictionary = _make_fighter(bot, display_name, display_name, false, i + 1)
-		_fighters.append(fighter)
+	for slot in range(1, 4):
+		if remote_by_slot.has(slot):
+			var remote: Dictionary = remote_by_slot[slot]
+			var remote_hero_id: String = String(remote.get("hero_id", "volt"))
+			var remote_hero := Hero.new()
+			remote_hero.hero_id = remote_hero_id
+			remote_hero.name = "Remote_%d" % slot
+			_fight_root.add_child(remote_hero)
+			var remote_name: String = String(remote.get("name", "P%d" % (slot + 1)))
+			var remote_display: String = "P%d · %s" % [slot + 1, LanProtocol.hero_name(remote_hero_id)]
+			var remote_fighter: Dictionary = _make_fighter(remote_hero, remote_name, remote_display, false, slot, false, false, int(remote.get("peer_id", 0)), true)
+			_fighters.append(remote_fighter)
+		else:
+			var bot_index: int = (slot - 1) % bot_heroes.size()
+			var hero_id: String = String(bot_heroes[bot_index])
+			var bot := Hero.new()
+			bot.name = "Bot_" + hero_id.capitalize()
+			bot.hero_id = hero_id
+			_fight_root.add_child(bot)
+			var display_name: String = String(bot_names[bot_index]) if bot_index < bot_names.size() else "BOT " + hero_id.to_upper()
+			if _networked:
+				display_name = "BOT P%d · %s" % [slot + 1, LanProtocol.hero_name(hero_id)]
+			var fighter: Dictionary = _make_fighter(bot, display_name, display_name, false, slot, false, true, 0, false)
+			_fighters.append(fighter)
 	_place_all_at_spawns(_first_spawn_invulnerable)
 	_elapsed = 0.0
 	_finished = false
@@ -94,6 +127,9 @@ func setup(player_hero: Hero, options: Dictionary = {}) -> void:
 		_overlay.hide_result()
 	EventBus.instance.damage_dealt.connect(_on_damage_dealt)
 	EventBus.instance.combatant_died.connect(_on_combatant_died)
+	if _networked:
+		EventBus.instance.ability_used.connect(_on_ability_used)
+		EventBus.instance.hero_action.connect(_on_hero_action)
 	_update_hud(_duration)
 
 
@@ -108,13 +144,13 @@ func _exit_tree() -> void:
 
 func _make_player_fighter() -> Dictionary:
 	var hero_name: String = String(_heroes.get(_player.hero_id, {}).get("name", _player.hero_id)).to_upper()
-	return _make_fighter(_player, "YOU", "YOU · " + hero_name, true, 0)
+	return _make_fighter(_player, "YOU", "YOU · " + hero_name, true, 0, true, false, int(_options.get("host_peer_id", 1)), false)
 
 
-func _make_fighter(hero: Hero, display_name: String, display_text: String, is_player: bool, slot: int) -> Dictionary:
+func _make_fighter(hero: Hero, display_name: String, display_text: String, is_player: bool, slot: int, is_host: bool = false, is_bot: bool = true, peer_id: int = 0, is_remote: bool = false) -> Dictionary:
 	hero.add_to_group("arena_fighters")
 	var brain: BotBrain = null
-	if not is_player or _auto_player:
+	if is_bot or (is_player and _auto_player):
 		brain = BotBrain.new()
 		var brain_seed: int = 0
 		if _seed_base != 0:
@@ -125,6 +161,10 @@ func _make_fighter(hero: Hero, display_name: String, display_text: String, is_pl
 		"name": display_name,
 		"display": display_text,
 		"is_player": is_player,
+		"is_host": is_host,
+		"is_bot": is_bot,
+		"is_remote": is_remote,
+		"peer_id": peer_id,
 		"slot": slot,
 		"hero_id": hero.hero_id,
 		"color": hero.get_color(),
@@ -163,6 +203,11 @@ func _place_fighter(fighter: Dictionary, spawn: Vector3, invulnerable: float, fr
 	if brain != null:
 		brain.reset_for_respawn(hero)
 		brain.camera_yaw = yaw
+	var slot: int = int(fighter["slot"])
+	if bool(fighter.get("is_remote", false)):
+		_remote_actions.erase(slot)
+		_remote_move[slot] = Vector2.ZERO
+		_remote_yaw[slot] = yaw
 	if invulnerable > 0.0:
 		hero.start_invulnerability(invulnerable)
 	fighter["alive"] = true
@@ -185,17 +230,33 @@ func _physics_process(delta: float) -> void:
 	for fighter: Dictionary in _fighters:
 		var hero: Hero = fighter["hero"]
 		var brain: BotBrain = fighter.get("brain") as BotBrain
-		if brain == null or not bool(fighter["alive"]) or hero.is_dead():
+		if not bool(fighter["alive"]) or hero.is_dead():
 			continue
-		var opponents: Array[Hero] = []
-		for other: Dictionary in _fighters:
-			if other == fighter:
-				continue
-			if bool(other["alive"]) and not (other["hero"] as Hero).is_dead():
-				opponents.append(other["hero"] as Hero)
-		var command: InputCommand = brain.think(delta, opponents)
-		hero.camera_yaw = brain.get_camera_yaw()
-		hero.apply_command(command)
+		if brain != null:
+			var opponents: Array[Hero] = []
+			for other: Dictionary in _fighters:
+				if other == fighter:
+					continue
+				if bool(other["alive"]) and not (other["hero"] as Hero).is_dead():
+					opponents.append(other["hero"] as Hero)
+			var command: InputCommand = brain.think(delta, opponents)
+			hero.camera_yaw = brain.get_camera_yaw()
+			hero.apply_command(command)
+		elif bool(fighter.get("is_remote", false)):
+			var slot: int = int(fighter["slot"])
+			var remote_command := InputCommand.new()
+			remote_command.move = _remote_move.get(slot, Vector2.ZERO) as Vector2
+			var actions: InputCommand = _remote_actions.get(slot) as InputCommand
+			if actions != null:
+				remote_command.attack = actions.attack
+				remote_command.ability_1 = actions.ability_1
+				remote_command.ability_2 = actions.ability_2
+				remote_command.ultimate = actions.ultimate
+				remote_command.jump = actions.jump
+				remote_command.dodge = actions.dodge
+				_remote_actions[slot] = InputCommand.new()
+			hero.camera_yaw = float(_remote_yaw.get(slot, hero.camera_yaw))
+			hero.apply_command(remote_command)
 	# Respawns.
 	for fighter: Dictionary in _fighters:
 		if bool(fighter["alive"]):
@@ -207,6 +268,11 @@ func _physics_process(delta: float) -> void:
 		finish_match()
 		return
 	_update_hud(maxf(_duration - _elapsed, 0.0))
+	if _networked:
+		_snapshot_left -= delta
+		if _snapshot_left <= 0.0:
+			_snapshot_left = LanProtocol.SNAPSHOT_INTERVAL
+			_emit_snapshot()
 
 
 func _respawn(fighter: Dictionary) -> void:
@@ -231,21 +297,33 @@ func _pick_respawn_point() -> Vector3:
 	return best
 
 
-func _on_damage_dealt(target: Node, _amount: float, info: Dictionary) -> void:
+func _on_damage_dealt(target: Node, amount: float, info: Dictionary) -> void:
 	if _finished:
 		return
 	var victim: Dictionary = _find_fighter(target)
 	if victim.is_empty():
 		return
+	var source: Variant = info.get("source")
+	var killer: Dictionary = {}
+	if source is Node and is_instance_valid(source):
+		killer = _find_fighter(source as Node)
+	if _networked:
+		event_occurred.emit({
+			"kind": "damage",
+			"target_slot": int(victim["slot"]),
+			"source_slot": int(killer["slot"]) if not killer.is_empty() else -1,
+			"amount": amount,
+			"attack": String(info.get("attack", "")),
+			"is_kill": bool(info.get("is_kill", false)),
+			"crit": bool(info.get("crit", false)),
+			"hitstop": float(info.get("hitstop", 0.0)),
+		})
 	if not bool(info.get("is_kill", false)):
 		return
 	victim["deaths"] = int(victim["deaths"]) + 1
-	var source: Variant = info.get("source")
-	if source is Node and is_instance_valid(source):
-		var killer: Dictionary = _find_fighter(source as Node)
-		if not killer.is_empty() and killer != victim:
-			killer["kills"] = int(killer["kills"]) + 1
-			_add_kill_feed(killer, victim)
+	if not killer.is_empty() and killer != victim:
+		killer["kills"] = int(killer["kills"]) + 1
+		_add_kill_feed(killer, victim)
 
 
 func _on_combatant_died(actor: Node) -> void:
@@ -261,6 +339,7 @@ func _mark_dead(fighter: Dictionary) -> void:
 	var hero: Hero = fighter["hero"]
 	fighter["alive"] = false
 	fighter["respawn_left"] = _respawn_delay
+	_remote_actions.erase(int(fighter["slot"]))
 	hero.visible = false
 	hero.collision_layer = 0
 	hero.collision_mask = 0
@@ -291,6 +370,130 @@ func _update_hud(time_left: float) -> void:
 		feed_lines.append(String(entry["text"]))
 	var player_alive: bool = bool(_player_fighter.get("alive", false))
 	_arena_hud.update_match(time_left, _duration, get_standings(), player_alive, float(_player_fighter.get("respawn_left", 0.0)), feed_lines)
+
+
+# ------------------------------- LAN (T13) -------------------------------
+
+
+func is_networked() -> bool:
+	return _networked
+
+
+func get_player_slot() -> int:
+	return 0
+
+
+func apply_remote_input(slot: int, payload: Dictionary) -> bool:
+	var fighter: Dictionary = _find_fighter_by_slot(slot)
+	if fighter.is_empty() or not bool(fighter.get("is_remote", false)):
+		return false
+	if not bool(fighter["alive"]):
+		return false
+	var move: Vector2 = Vector2(float(payload.get("mx", 0.0)), float(payload.get("my", 0.0))).limit_length(1.0)
+	_remote_move[slot] = move
+	_remote_yaw[slot] = float(payload.get("yaw", float(_remote_yaw.get(slot, 0.0))))
+	var actions := InputCommand.new()
+	actions.attack = bool(payload.get("attack", false))
+	actions.ability_1 = bool(payload.get("ability_1", false))
+	actions.ability_2 = bool(payload.get("ability_2", false))
+	actions.ultimate = bool(payload.get("ultimate", false))
+	actions.jump = bool(payload.get("jump", false))
+	actions.dodge = bool(payload.get("dodge", false))
+	_remote_actions[slot] = actions
+	return true
+
+
+func replace_remote_with_bot(slot: int) -> bool:
+	var fighter: Dictionary = _find_fighter_by_slot(slot)
+	if fighter.is_empty() or not bool(fighter.get("is_remote", false)):
+		return false
+	var hero: Hero = fighter["hero"]
+	var brain := BotBrain.new()
+	var brain_seed: int = 0
+	if _seed_base != 0:
+		brain_seed = _seed_base + 9973 * (slot + 1)
+	brain.setup(hero, _config, _difficulty, brain_seed)
+	brain.reset_for_respawn(hero)
+	brain.camera_yaw = hero.camera_yaw
+	fighter["brain"] = brain
+	fighter["is_remote"] = false
+	fighter["is_bot"] = true
+	fighter["is_host"] = false
+	fighter["peer_id"] = 0
+	var bot_name: String = "BOT P%d · %s" % [slot + 1, LanProtocol.hero_name(String(fighter["hero_id"]))]
+	fighter["name"] = bot_name
+	fighter["display"] = bot_name
+	_remote_move.erase(slot)
+	_remote_yaw.erase(slot)
+	_remote_actions.erase(slot)
+	return true
+
+
+func build_snapshot() -> Dictionary:
+	var fighters: Array[Dictionary] = []
+	for fighter: Dictionary in _fighters:
+		var hero: Hero = fighter["hero"]
+		var health: Health = hero.get_health()
+		fighters.append({
+			"slot": int(fighter["slot"]),
+			"hero_id": String(fighter["hero_id"]),
+			"peer_id": int(fighter.get("peer_id", 0)),
+			"is_bot": bool(fighter.get("is_bot", false)),
+			"is_remote": bool(fighter.get("is_remote", false)),
+			"is_host": bool(fighter.get("is_host", false)),
+			"name": String(fighter["name"]),
+			"display": String(fighter["display"]),
+			"kills": int(fighter["kills"]),
+			"deaths": int(fighter["deaths"]),
+			"alive": bool(fighter["alive"]),
+			"respawn_left": float(fighter["respawn_left"]),
+			"pos": hero.global_position,
+			"yaw": hero.rotation.y,
+			"velocity": hero.velocity,
+			"hp": health.current_hp,
+			"max_hp": health.max_hp,
+			"invulnerable": hero.is_invulnerable(),
+		})
+	var feed: Array[String] = []
+	for entry: Dictionary in _kill_feed:
+		feed.append(String(entry["text"]))
+	return {
+		"time_left": get_time_left(),
+		"duration": _duration,
+		"finished": _finished,
+		"fighters": fighters,
+		"kill_feed": feed,
+		"difficulty": _difficulty,
+	}
+
+
+func _emit_snapshot() -> void:
+	snapshot_ready.emit(build_snapshot())
+
+
+func _on_ability_used(hero: Node, slot: String) -> void:
+	if not _networked:
+		return
+	var fighter: Dictionary = _find_fighter(hero)
+	if fighter.is_empty() or bool(fighter["is_player"]):
+		return
+	event_occurred.emit({"kind": "ability", "slot": int(fighter["slot"]), "ability_slot": slot})
+
+
+func _on_hero_action(hero: Node, action: String) -> void:
+	if not _networked:
+		return
+	var fighter: Dictionary = _find_fighter(hero)
+	if fighter.is_empty() or bool(fighter["is_player"]):
+		return
+	event_occurred.emit({"kind": "action", "slot": int(fighter["slot"]), "action": action})
+
+
+func _find_fighter_by_slot(slot: int) -> Dictionary:
+	for fighter: Dictionary in _fighters:
+		if int(fighter["slot"]) == slot:
+			return fighter
+	return {}
 
 
 # ------------------------------- public API -------------------------------
@@ -344,6 +547,10 @@ func get_fighter_info(hero: Hero) -> Dictionary:
 		"name": String(fighter["name"]),
 		"display": String(fighter["display"]),
 		"is_player": bool(fighter["is_player"]),
+		"is_bot": bool(fighter.get("is_bot", false)),
+		"is_remote": bool(fighter.get("is_remote", false)),
+		"is_host": bool(fighter.get("is_host", false)),
+		"peer_id": int(fighter.get("peer_id", 0)),
 		"slot": int(fighter["slot"]),
 		"hero_id": String(fighter["hero_id"]),
 		"kills": int(fighter["kills"]),
@@ -391,6 +598,9 @@ func get_standings() -> Array[Dictionary]:
 			"name": String(fighter["name"]),
 			"display": String(fighter["display"]),
 			"is_player": bool(fighter["is_player"]),
+			"is_bot": bool(fighter.get("is_bot", false)),
+			"is_host": bool(fighter.get("is_host", false)),
+			"peer_id": int(fighter.get("peer_id", 0)),
 			"slot": int(fighter["slot"]),
 			"hero_id": String(fighter["hero_id"]),
 			"color": fighter["color"],
@@ -442,6 +652,8 @@ func finish_match() -> void:
 	if _overlay != null:
 		_overlay.show_result(victory, subtitle, stats, "\n".join(score_lines), "PLAY AGAIN", false, true)
 	EventBus.instance.game_finished.emit(victory)
+	if _networked:
+		event_occurred.emit({"kind": "final", "snapshot": build_snapshot()})
 
 
 func restart_match() -> void:
@@ -450,6 +662,9 @@ func restart_match() -> void:
 	_finished = false
 	_elapsed = 0.0
 	_kill_feed.clear()
+	_remote_move.clear()
+	_remote_yaw.clear()
+	_remote_actions.clear()
 	for fighter: Dictionary in _fighters:
 		fighter["kills"] = 0
 		fighter["deaths"] = 0
@@ -458,6 +673,9 @@ func restart_match() -> void:
 	_place_all_at_spawns(_first_spawn_invulnerable)
 	_update_hud(_duration)
 	EventBus.instance.game_restarted.emit()
+	restarted.emit()
+	if _networked:
+		_emit_snapshot()
 
 
 func _on_overlay_menu() -> void:
