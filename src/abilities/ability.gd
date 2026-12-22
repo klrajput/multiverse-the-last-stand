@@ -41,7 +41,10 @@ func can_activate() -> bool:
 
 
 func start_cooldown() -> void:
-	cooldown.start(float(config["cooldown"]))
+	var multiplier: float = 1.0
+	if owner_hero != null:
+		multiplier = owner_hero.get_upgrade_stat("cooldown_multiplier")
+	cooldown.start(maxf(float(config["cooldown"]) * multiplier, 0.05))
 
 
 func reset() -> void:

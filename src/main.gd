@@ -18,11 +18,13 @@ var _screen_crack: ScreenCrack
 var _settings_panel: SettingsPanel
 var _survival: SurvivalMode
 var _enemies_root: Node3D
+var _run_options: Dictionary = {}
 var _hitstop_end_ms: int = 0
 var _slowmo_end_ms: int = 0
 
 
 func _ready() -> void:
+	_run_options = {"daily": OS.get_cmdline_user_args().has("--daily")}
 	_arena_data = _load_json(ARENA_DATA_PATH, "arena")
 	_feel = _load_json(FEEL_DATA_PATH, "feel")
 	_build_environment(_arena_data)
@@ -37,6 +39,8 @@ func _ready() -> void:
 	EventBus.instance.ability_used.connect(_on_ability_used)
 	EventBus.instance.game_finished.connect(_on_game_finished)
 	EventBus.instance.game_restarted.connect(_on_game_restarted)
+	EventBus.instance.draft_opened.connect(_on_draft_opened)
+	EventBus.instance.draft_closed.connect(_on_draft_closed)
 
 
 func _physics_process(delta: float) -> void:
@@ -55,11 +59,13 @@ func _physics_process(delta: float) -> void:
 	if _settings_panel != null and _settings_panel.is_open():
 		_hero.apply_command(InputCommand.new())
 		return
-	if _survival != null and not _survival.accepts_input():
-		_camera_rig.apply_look(Vector2.ZERO)
-		_hero.camera_yaw = _camera_rig.yaw
-		_hero.apply_command(InputCommand.new())
-		return
+	if _survival != null:
+		_survival.handle_ui_command(command)
+		if not _survival.accepts_input():
+			_camera_rig.apply_look(Vector2.ZERO)
+			_hero.camera_yaw = _camera_rig.yaw
+			_hero.apply_command(InputCommand.new())
+			return
 	_camera_rig.apply_look(command.look)
 	_hero.camera_yaw = _camera_rig.yaw
 	_hero.apply_command(command)
@@ -92,7 +98,7 @@ func _build_survival() -> void:
 	_survival = SurvivalMode.new()
 	_survival.name = "Survival"
 	add_child(_survival)
-	_survival.setup(_hero, _enemies_root, _arena_data)
+	_survival.setup(_hero, _enemies_root, _arena_data, {}, _run_options)
 	_hud.set_survival(_survival)
 
 
@@ -178,6 +184,16 @@ func _on_damage_dealt(_target: Node, _amount: float, info: Dictionary) -> void:
 func _on_game_finished(_victory: bool) -> void:
 	if _keyboard_provider != null:
 		_keyboard_provider.release_mouse()
+
+
+func _on_draft_opened() -> void:
+	if _keyboard_provider != null:
+		_keyboard_provider.release_mouse()
+
+
+func _on_draft_closed() -> void:
+	if _keyboard_provider != null and (_settings_panel == null or not _settings_panel.is_open()):
+		_keyboard_provider.capture_mouse()
 
 
 func _on_game_restarted() -> void:

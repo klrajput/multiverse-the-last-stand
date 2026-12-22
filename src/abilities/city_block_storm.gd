@@ -14,6 +14,18 @@ var _warning_shape: WarningShape
 var _storm_shape: WarningShape
 
 
+func _effective_radius() -> float:
+	return float(config["radius"]) * owner_hero.get_fusion_effect("eternal_tempest", "radius_multiplier", 1.0)
+
+
+func _effective_duration() -> float:
+	return float(config["duration"]) * owner_hero.get_fusion_effect("eternal_tempest", "duration_multiplier", 1.0)
+
+
+func _effective_damage() -> float:
+	return float(config["damage"]) * owner_hero.get_fusion_effect("eternal_tempest", "damage_multiplier", 1.0)
+
+
 func can_activate() -> bool:
 	return owner_hero != null and owner_hero.is_ultimate_charged()
 
@@ -50,7 +62,7 @@ func _execute() -> void:
 	_tick_left = 0.0
 	var cast_point := Vector3(_center.x, 0.0, _center.z)
 	_warning_shape = _make_shape("StormWarning", cast_point)
-	_warning_shape.show_circle(float(config["radius"]), _warning_left, Color.from_string(String(config["warning_color"]), Color.YELLOW))
+	_warning_shape.show_circle(_effective_radius(), _warning_left, Color.from_string(String(config["warning_color"]), Color.YELLOW))
 	_storm_shape = _make_shape("StormArea", cast_point)
 
 
@@ -62,10 +74,10 @@ func _update_state(delta: float) -> void:
 			if _warning_shape != null:
 				_warning_shape.queue_free()
 				_warning_shape = null
-			_storm_left = float(config["duration"])
+			_storm_left = _effective_duration()
 			_tick_left = 0.0
 			if _storm_shape != null:
-				_storm_shape.show_circle(float(config["radius"]), _storm_left, Color.from_string(String(config["storm_color"]), Color.CYAN))
+				_storm_shape.show_circle(_effective_radius(), _storm_left, Color.from_string(String(config["storm_color"]), Color.CYAN))
 	if _storm_left > 0.0:
 		_storm_left = maxf(0.0, _storm_left - delta)
 		_tick_left -= delta
@@ -86,7 +98,7 @@ func _damage_tick() -> void:
 	if space == null:
 		return
 	var shape := SphereShape3D.new()
-	shape.radius = float(config["radius"])
+	shape.radius = _effective_radius()
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = shape
 	query.transform = Transform3D(Basis.IDENTITY, _center + Vector3(0.0, 1.0, 0.0))
@@ -102,7 +114,7 @@ func _damage_tick() -> void:
 		if target in seen or not target.has_method("get_health"):
 			continue
 		seen.append(target)
-		CombatSystem.apply_damage(target, float(config["damage"]), owner_hero, {
+		CombatSystem.apply_damage(target, _effective_damage(), owner_hero, {
 			"knockback": float(config["knockback"]),
 			"knockback_up": float(config.get("knockback_up", 0.0)),
 			"stun": float(config["stun"]),

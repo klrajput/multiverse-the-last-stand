@@ -24,13 +24,23 @@ static func apply_damage(target: Node, amount: float, source: Node = null, info:
 	var combat: Dictionary = _get_combat_data()
 	var feel: Dictionary = _get_feel_data()
 	var damage_scale: float = float(info.get("damage_scale", 1.0))
+	var is_crit: bool = false
+	if source != null and is_instance_valid(source) and source.has_method("roll_outgoing_hit"):
+		var roll: Dictionary = source.roll_outgoing_hit(amount, info)
+		damage_scale *= float(roll.get("damage_scale", 1.0))
+		is_crit = bool(roll.get("crit", false))
 	if target.has_method("get_incoming_damage_scale"):
 		damage_scale *= float(target.get_incoming_damage_scale(source, info))
-	var dealt: float = health.apply_damage(amount * damage_scale)
+	var final_amount: float = amount * damage_scale
+	if target.has_method("absorb_damage"):
+		final_amount = float(target.absorb_damage(final_amount, source, info))
+	var dealt: float = health.apply_damage(final_amount)
 	if dealt <= 0.0:
 		return 0.0
 
 	var knockback: float = float(info.get("knockback", float(combat.get("default_knockback", 0.0))))
+	if knockback > 0.0 and source != null and is_instance_valid(source) and source.has_method("get_knockback_multiplier"):
+		knockback *= float(source.get_knockback_multiplier())
 	if knockback > 0.0 and target.has_method("apply_knockback"):
 		var direction: Vector3 = _knockback_direction(target, source)
 		var impulse: Vector3 = direction * knockback
@@ -47,6 +57,7 @@ static func apply_damage(target: Node, amount: float, source: Node = null, info:
 		var heavy_threshold: float = float(combat.get("heavy_damage_threshold", 20.0))
 		event_info["hitstop"] = float(feel.get("hitstop_heavy", 0.06)) if dealt >= heavy_threshold else float(feel.get("hitstop_light", 0.04))
 	event_info["is_kill"] = health.is_dead
+	event_info["crit"] = is_crit
 	if target is Node3D:
 		event_info["position"] = (target as Node3D).global_position
 

@@ -22,6 +22,9 @@ func _execute() -> void:
 	owner_hero.start_ability_dash(direction, speed, duration, bool(config.get("invulnerable", true)))
 	start_cooldown()
 	EventBus.instance.ability_used.emit(owner_hero, slot)
+	if owner_hero.get_upgrade_stat("shield_after_dash") > 0.0:
+		var shield_amount: float = owner_hero.get_upgrade_stat("dash_shield") * owner_hero.get_fusion_effect("supernova_guard", "shield_multiplier", 1.0)
+		owner_hero.add_shield(shield_amount, owner_hero.get_upgrade_stat("dash_shield_duration"))
 	_dashing = true
 	_dash_time_left = duration
 	_hit_targets.clear()
@@ -48,7 +51,7 @@ func _damage_overlaps() -> void:
 	if space == null:
 		return
 	var shape := SphereShape3D.new()
-	shape.radius = float(config["radius"])
+	shape.radius = float(config["radius"]) * owner_hero.get_fusion_effect("supernova_guard", "radius_multiplier", 1.0)
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = shape
 	query.transform = Transform3D(Basis.IDENTITY, owner_hero.global_position + Vector3(0.0, 1.0, 0.0))
@@ -63,7 +66,7 @@ func _damage_overlaps() -> void:
 		if target in _hit_targets or not target.has_method("get_health"):
 			continue
 		_hit_targets.append(target)
-		CombatSystem.apply_damage(target, float(config["damage"]), owner_hero, {
+		CombatSystem.apply_damage(target, float(config["damage"]) * owner_hero.get_fusion_effect("supernova_guard", "damage_multiplier", 1.0), owner_hero, {
 			"knockback": float(config["knockback"]),
 			"knockback_up": float(config.get("knockback_up", 0.0)),
 			"stun": float(config["stun"]),

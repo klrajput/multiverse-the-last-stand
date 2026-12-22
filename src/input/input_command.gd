@@ -12,6 +12,8 @@ var ultimate: bool = false
 var jump: bool = false
 var dodge: bool = false
 var pause: bool = false
+var collection: bool = false
+var choice: int = 0
 
 
 func clear_actions() -> void:
@@ -22,3 +24,5 @@ func clear_actions() -> void:
 	jump = false
 	dodge = false
 	pause = false
+	collection = false
+	choice = 0

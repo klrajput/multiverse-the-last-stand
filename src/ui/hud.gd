@@ -101,7 +101,10 @@ func _process(delta: float) -> void:
 	if _survival != null and is_instance_valid(_survival):
 		_wave_label.visible = true
 		_hostile_label.visible = true
-		_wave_label.text = "WAVE %d / %d" % [_survival.get_wave_number(), _survival.get_wave_total()]
+		if _survival.is_daily():
+			_wave_label.text = "DAILY · WAVE %d / %d" % [_survival.get_wave_number(), _survival.get_wave_total()]
+		else:
+			_wave_label.text = "WAVE %d / %d" % [_survival.get_wave_number(), _survival.get_wave_total()]
 		_hostile_label.text = _survival.get_phase_text()
 	else:
 		_wave_label.visible = false
@@ -141,12 +144,17 @@ func _on_damage_dealt(target: Node, amount: float, info: Dictionary) -> void:
 	elif info.has("position"):
 		world_position = info["position"] + Vector3(0.0, 2.1, 0.0)
 	var label := Label.new()
+	var is_crit: bool = bool(info.get("crit", false))
 	label.text = str(int(round(amount)))
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.add_theme_font_size_override("font_size", int(_feel["damage_number_font_size"]))
-	label.add_theme_color_override("font_color", Color.from_string(String(_feel["damage_number_color"]), PAPER))
+	var base_font: int = int(_feel["damage_number_font_size"])
+	label.add_theme_font_size_override("font_size", int(round(float(base_font) * (1.45 if is_crit else 1.0))))
+	if is_crit:
+		label.add_theme_color_override("font_color", VOLT)
+	else:
+		label.add_theme_color_override("font_color", Color.from_string(String(_feel["damage_number_color"]), PAPER))
 	label.add_theme_color_override("font_outline_color", VOID)
-	label.add_theme_constant_override("outline_size", 8)
+	label.add_theme_constant_override("outline_size", 8 if not is_crit else 10)
 	add_child(label)
 	_numbers.append({
 		"label": label,
@@ -238,7 +246,7 @@ func _build() -> void:
 
 	var hint := Label.new()
 	hint.name = "SettingsHint"
-	hint.text = "Esc · SETTINGS"
+	hint.text = "Tab · COLLECTION    Esc · SETTINGS"
 	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hint.add_theme_color_override("font_color", DIM)
 	hint.add_theme_color_override("font_outline_color", VOID)
@@ -248,7 +256,7 @@ func _build() -> void:
 	hint.anchor_right = 1.0
 	hint.anchor_top = 1.0
 	hint.anchor_bottom = 1.0
-	hint.offset_left = -200.0
+	hint.offset_left = -360.0
 	hint.offset_right = -BAR_MARGIN
 	hint.offset_top = -42.0
 	hint.offset_bottom = -18.0

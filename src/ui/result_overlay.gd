@@ -4,6 +4,7 @@ extends CanvasLayer
 ## Full results screen with stats is T10.
 
 signal restart_requested
+signal daily_requested
 
 const VOID: Color = Color(0.105882, 0.0588235, 0.231373, 1.0)
 const PAPER: Color = Color(0.968627, 0.956863, 1.0, 1.0)
@@ -15,6 +16,7 @@ var _root: Control
 var _title: Label
 var _subtitle: Label
 var _button: Button
+var _daily_button: Button
 var _shown: bool = false
 
 
@@ -51,6 +53,10 @@ func _on_button_pressed() -> void:
 	restart_requested.emit()
 
 
+func _on_daily_pressed() -> void:
+	daily_requested.emit()
+
+
 func _build() -> void:
 	_root = Control.new()
 	_root.name = "Root"
@@ -72,7 +78,7 @@ func _build() -> void:
 
 	var panel := PanelContainer.new()
 	panel.name = "Panel"
-	panel.custom_minimum_size = Vector2(560.0, 320.0)
+	panel.custom_minimum_size = Vector2(580.0, 420.0)
 	var panel_style := StyleBoxFlat.new()
 	panel_style.bg_color = Color(0.16, 0.09, 0.34, 0.98)
 	panel_style.border_color = FRACTURE
@@ -122,6 +128,21 @@ func _build() -> void:
 	_button.add_theme_color_override("font_focus_color", VOID)
 	column.add_child(_button)
 	_button.pressed.connect(_on_button_pressed)
+
+	_daily_button = Button.new()
+	_daily_button.name = "DailyRift"
+	_daily_button.text = "DAILY RIFT"
+	_daily_button.custom_minimum_size = Vector2(420.0, 56.0)
+	_daily_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_daily_button.add_theme_font_size_override("font_size", 22)
+	_daily_button.add_theme_stylebox_override("normal", _button_box(Color(0.16, 0.09, 0.34, 0.98), FRACTURE))
+	_daily_button.add_theme_stylebox_override("hover", _button_box(Color(0.22, 0.13, 0.44, 1.0), VOLT))
+	_daily_button.add_theme_stylebox_override("pressed", _button_box(Color(0.12, 0.07, 0.28, 1.0), VOLT))
+	_daily_button.add_theme_stylebox_override("focus", _button_box(Color(0.16, 0.09, 0.34, 0.98), VOLT))
+	for color_name in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		_daily_button.add_theme_color_override(color_name, PAPER)
+	column.add_child(_daily_button)
+	_daily_button.pressed.connect(_on_daily_pressed)
 
 
 func _button_box(fill: Color, border: Color) -> StyleBoxFlat:

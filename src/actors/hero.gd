@@ -27,8 +27,11 @@ var _ult_config: Dictionary = {}
 var _abilities: Dictionary = {}
 var _command: InputCommand = InputCommand.new()
 var _health: Health
+var _run_upgrades: RunUpgrades
 var _dead: bool = false
 var _ultimate_charge: float = 0.0
+var _shield_hp: float = 0.0
+var _shield_time_left: float = 0.0
 
 var _ability_dash_direction: Vector3 = Vector3.ZERO
 var _ability_dash_speed: float = 0.0
@@ -55,6 +58,8 @@ func _ready() -> void:
 		return
 	if _stats.get("abilities") is Dictionary and _stats["abilities"].get("ultimate") is Dictionary:
 		_ult_config = _stats["abilities"]["ultimate"]
+	_run_upgrades = RunUpgrades.new()
+	_run_upgrades.setup()
 	_build_body()
 	_build_health()
 	_build_abilities()
@@ -81,6 +86,71 @@ func get_health() -> Health:
 
 func get_ability(slot: String) -> Ability:
 	return _abilities.get(slot) as Ability
+
+
+func set_run_upgrades(upgrades: RunUpgrades) -> void:
+	_run_upgrades = upgrades
+
+
+func get_run_upgrades() -> RunUpgrades:
+	return _run_upgrades
+
+
+func get_upgrade_stat(key: String) -> float:
+	if _run_upgrades == null:
+		return 0.0
+	return _run_upgrades.get_stat(key)
+
+
+func get_fusion_effect(fusion_id: String, key: String, default_value: float = 0.0) -> float:
+	if _run_upgrades == null:
+		return default_value
+	return _run_upgrades.get_fusion_effect(fusion_id, key, default_value)
+
+
+func has_fusion(fusion_id: String) -> bool:
+	return _run_upgrades != null and _run_upgrades.has_fusion(fusion_id)
+
+
+func refresh_upgrade_stats() -> void:
+	if _health != null:
+		_health.set_max_hp(float(_stats["hp"]) + get_upgrade_stat("max_hp_bonus"))
+
+
+func get_shield_hp() -> float:
+	return _shield_hp
+
+
+func add_shield(amount: float, duration: float) -> void:
+	if _dead or amount <= 0.0:
+		return
+	_shield_hp = maxf(_shield_hp, amount)
+	_shield_time_left = maxf(_shield_time_left, duration)
+
+
+func absorb_damage(amount: float, _source: Node, _info: Dictionary) -> float:
+	if _shield_hp <= 0.0:
+		return amount
+	var absorbed: float = minf(_shield_hp, amount)
+	_shield_hp -= absorbed
+	return amount - absorbed
+
+
+func roll_outgoing_hit(base_damage: float, info: Dictionary) -> Dictionary:
+	var attack_name: String = String(info.get("attack", ""))
+	if attack_name == "burn":
+		return {"damage_scale": 1.0, "crit": false}
+	var scale: float = get_upgrade_stat("damage_multiplier")
+	var is_crit: bool = false
+	var crit_chance: float = get_upgrade_stat("crit_chance")
+	if crit_chance > 0.0 and base_damage > 0.0 and randf() < crit_chance:
+		is_crit = true
+		scale *= maxf(get_upgrade_stat("crit_multiplier"), 1.0)
+	return {"damage_scale": scale, "crit": is_crit}
+
+
+func get_knockback_multiplier() -> float:
+	return maxf(get_upgrade_stat("knockback_multiplier"), 0.0)
 
 
 func is_dead() -> bool:
@@ -156,11 +226,14 @@ func reset_for_new_run() -> void:
 	_ability_dash_time_left = 0.0
 	_ability_dash_speed = 0.0
 	_ultimate_charge = 0.0
+	_shield_hp = 0.0
+	_shield_time_left = 0.0
 	rotation = Vector3.ZERO
 	if _movement.get("spawn_position") is Array:
 		var spawn: Array = _movement["spawn_position"]
 		position = Vector3(float(spawn[0]), float(spawn[1]), float(spawn[2]))
 	if _health != null:
+		_health.set_max_hp(float(_stats["hp"]) + get_upgrade_stat("max_hp_bonus"))
 		_health.reset()
 	for slot in ABILITY_ORDER:
 		var ability: Ability = _abilities.get(slot) as Ability
@@ -196,6 +269,10 @@ func _physics_process(delta: float) -> void:
 	if _movement.is_empty() or _dead:
 		return
 	var on_floor: bool = is_on_floor()
+	if _shield_time_left > 0.0:
+		_shield_time_left = maxf(0.0, _shield_time_left - delta)
+		if _shield_time_left <= 0.0:
+			_shield_hp = 0.0
 	_dodge_cooldown_left = maxf(0.0, _dodge_cooldown_left - delta)
 	if on_floor:
 		_coyote_left = float(_movement["coyote_time"])
@@ -219,7 +296,7 @@ func _physics_process(delta: float) -> void:
 		velocity.z = _dodge_direction.z * float(_movement["dodge_speed"])
 		_dodge_time_left = maxf(0.0, _dodge_time_left - delta)
 	else:
-		var target: Vector3 = wish * float(_stats["move_speed"])
+		var target: Vector3 = wish * float(_stats["move_speed"]) * get_upgrade_stat("move_speed_multiplier")
 		var rate: float = float(_movement["ground_acceleration"]) if on_floor else float(_movement["air_acceleration"])
 		if on_floor and wish.is_zero_approx():
 			rate = float(_movement["friction"])
@@ -315,17 +392,45 @@ func _on_damage_dealt(target: Node, amount: float, info: Dictionary) -> void:
 		return
 	var source: Variant = info.get("source")
 	var attack_name: String = String(info.get("attack", ""))
-	if source == self and attack_name != "ultimate":
-		add_ultimate_charge(amount * float(_ult_config["charge_per_damage"]))
+	var charge_multiplier: float = get_upgrade_stat("ult_charge_multiplier")
+	if source == self and attack_name != "burn":
+		if attack_name != "ultimate":
+			add_ultimate_charge(amount * float(_ult_config["charge_per_damage"]) * charge_multiplier)
+		var lifesteal: float = get_upgrade_stat("lifesteal")
+		if lifesteal > 0.0 and _health != null and not _dead:
+			_health.heal(amount * lifesteal)
 	if target == self:
-		add_ultimate_charge(amount * float(_ult_config["charge_per_damage_taken"]))
+		add_ultimate_charge(amount * float(_ult_config["charge_per_damage_taken"]) * charge_multiplier)
+	if source == self and attack_name != "burn" and attack_name != "ultimate" and get_upgrade_stat("burn_on_hit") > 0.0:
+		_apply_burn(target)
+
+
+func _apply_burn(target: Node) -> void:
+	if not (target is Node3D) or not target.has_method("get_health"):
+		return
+	if target.has_meta("burn_effect"):
+		var existing: Variant = target.get_meta("burn_effect")
+		if existing != null and is_instance_valid(existing):
+			(existing as BurnEffect).refresh()
+			return
+	var effect := BurnEffect.new()
+	effect.name = "BurnEffect"
+	target.add_child(effect)
+	effect.setup(
+		target,
+		self,
+		get_upgrade_stat("burn_damage_per_tick"),
+		get_upgrade_stat("burn_interval"),
+		int(round(get_upgrade_stat("burn_ticks")))
+	)
+	target.set_meta("burn_effect", effect)
 
 
 func _build_health() -> void:
 	_health = Health.new()
 	_health.name = "Health"
 	add_child(_health)
-	_health.setup(float(_stats["hp"]))
+	_health.setup(float(_stats["hp"]) + get_upgrade_stat("max_hp_bonus"))
 	_health.died.connect(_on_died)
 
 

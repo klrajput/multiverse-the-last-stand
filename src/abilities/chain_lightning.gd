@@ -18,12 +18,13 @@ func _execute() -> void:
 	if first != null:
 		owner_hero.face_direction(_flat_direction(owner_hero.global_position, first.global_position))
 	var from: Vector3 = owner_hero.global_position + Vector3(0.0, 1.2, 0.0)
+	var damage: float = float(config["damage"]) * owner_hero.get_fusion_effect("storm_herald", "damage_multiplier", 1.0)
 	for target in targets:
 		var target_node := target as Node3D
 		if target_node == null:
 			continue
 		var target_position: Vector3 = target_node.global_position + Vector3(0.0, 1.2, 0.0)
-		CombatSystem.apply_damage(target, float(config["damage"]), owner_hero, {
+		CombatSystem.apply_damage(target, damage, owner_hero, {
 			"knockback": float(config["knockback"]),
 			"knockback_up": float(config.get("knockback_up", 0.0)),
 			"stun": float(config["stun"]),
@@ -66,7 +67,7 @@ func _find_targets() -> Array[Node]:
 	var remaining: Array[Node] = []
 	for i in range(1, candidates.size()):
 		remaining.append(candidates[i])
-	var max_targets: int = int(config["chain_targets"])
+	var max_targets: int = int(config["chain_targets"]) + int(owner_hero.get_upgrade_stat("chain_bonus")) + int(owner_hero.get_fusion_effect("storm_herald", "chain_targets_add", 0.0))
 	var chain_range: float = float(config["chain_range"])
 	while ordered.size() < max_targets and not remaining.is_empty():
 		var last: Vector3 = (ordered[ordered.size() - 1] as Node3D).global_position

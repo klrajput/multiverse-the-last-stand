@@ -135,14 +135,30 @@ func test_survival_win_flow_and_restart() -> void:
 	mode.setup(_hero, _enemies_root, _arena(), _fast_waves())
 	check(mode.accepts_input(), "survival accepts input while running")
 	check_eq(mode.get_wave_total(), 5, "mode reads 5 waves")
-	for _i in 700:
+	var draft_count: int = 0
+	for _i in 900:
 		await _tree().physics_frame
+		if mode.get_phase() == "draft":
+			draft_count += 1
+			var choices: Array[Dictionary] = mode.get_draft_choices()
+			check_eq(choices.size(), 3, "draft offers 3 upgrades")
+			check(mode.get_draft_ui().is_draft_visible(), "draft cards are visible")
+			check(not mode.accepts_input(), "player input is frozen during the draft")
+			mode.handle_ui_command(_choice_command(1))
+			await _tree().physics_frame
+			if mode.get_phase() == "draft":
+				check(mode.is_reveal_active(), "fusion reveal keeps the draft open")
+				mode.handle_ui_command(_choice_command(1))
+				await _tree().physics_frame
+			continue
 		for enemy in _tree().get_nodes_in_group("enemies"):
 			CombatSystem.apply_damage(enemy as Node, 999.0, _hero, {"knockback": 0.0})
 		if mode.get_phase() == "victory":
 			break
 	check_eq(mode.get_phase(), "victory", "clearing 5 waves wins")
 	check_eq(mode.get_wave_index(), 4, "wave 5 was the last wave")
+	check_eq(draft_count, 4, "one upgrade draft after each of waves 1-4")
+	check_eq(mode.get_upgrades().get_owned_ids().size(), 4, "one upgrade picked per draft")
 	check(not mode.accepts_input(), "input stops after victory")
 	var overlay: ResultOverlay = mode.get_overlay()
 	check(overlay != null and overlay.is_shown(), "victory overlay is shown")
@@ -158,6 +174,8 @@ func test_survival_win_flow_and_restart() -> void:
 	check_eq(mode.get_wave_index(), -1, "restart resets wave index")
 	check_eq(mode.get_enemies_alive(), 0, "restart clears enemies")
 	check(overlay != null and not overlay.is_shown(), "restart hides overlay")
+	check(mode.get_upgrades().get_owned_ids().is_empty(), "restart clears drafted upgrades")
+	check_eq(_hero.get_health().max_hp, 100.0, "restart restores base max HP")
 	check(not _hero.is_dead(), "restart revives the hero")
 	check_eq(_hero.get_health().current_hp, _hero.get_health().max_hp, "hero restored to full hp")
 	check(absf(_hero.global_position.x) < 0.05 and absf(_hero.global_position.z - 6.0) < 0.1, "hero back at spawn")
@@ -252,6 +270,12 @@ func _add_enemy(type_name: String, position: Vector3) -> Enemy:
 	_enemies_root.add_child(enemy)
 	enemy.global_position = position
 	return enemy
+
+
+func _choice_command(choice: int) -> InputCommand:
+	var command := InputCommand.new()
+	command.choice = choice
+	return command
 
 
 func _arena() -> Dictionary:

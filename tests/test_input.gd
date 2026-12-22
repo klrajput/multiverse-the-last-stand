@@ -6,6 +6,8 @@ func test_command_defaults() -> void:
 	check_eq(command.move, Vector2.ZERO, "default move")
 	check_eq(command.look, Vector2.ZERO, "default look")
 	check(not command.attack and not command.jump and not command.dodge, "default actions are off")
+	check(not command.collection, "default collection toggle is off")
+	check_eq(command.choice, 0, "default choice is 0")
 
 
 func test_keyboard_mouse_provider() -> void:
@@ -37,6 +39,14 @@ func test_keyboard_mouse_provider() -> void:
 	check(look_command.look.is_equal_approx(Vector2(100.0, -50.0) * sensitivity), "mouse motion maps to look")
 	var idle: InputCommand = provider.poll(0.016)
 	check_eq(idle.look, Vector2.ZERO, "look resets after poll")
+
+	Input.action_press("choice_2")
+	Input.action_press("collection")
+	var ui_command: InputCommand = provider.poll(0.016)
+	Input.action_release("choice_2")
+	Input.action_release("collection")
+	check_eq(ui_command.choice, 2, "number key maps to draft choice")
+	check(ui_command.collection, "Tab maps to collection toggle")
 
 	provider.queue_free()
 	await _tree().process_frame

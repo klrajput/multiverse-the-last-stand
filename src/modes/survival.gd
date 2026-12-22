@@ -1,7 +1,7 @@
 class_name SurvivalMode
 extends Node
-## T05 Survival: spawns 5 waves from data/waves.json, tracks enemies, wins when all
-## waves are cleared and loses when the hero dies. Restart resets in place.
+## T05/T06 Survival: 5 waves from data/waves.json, upgrade draft between waves,
+## fusion reveals, seeded Daily Rift, win/lose and in-place restart.
 
 const WAVES_DATA_PATH: String = "res://data/waves.json"
 const ENEMIES_DATA_PATH: String = "res://data/enemies.json"
@@ -18,6 +18,9 @@ var _arena_data: Dictionary = {}
 var _waves_data: Dictionary = {}
 var _enemies_data: Dictionary = {}
 var _overlay: ResultOverlay
+var _draft_ui: UpgradeDraft
+var _collection_panel: CollectionPanel
+var _upgrades: RunUpgrades
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 var _started: bool = false
@@ -28,9 +31,14 @@ var _wave_elapsed: float = 0.0
 var _pending_spawns: Array[Dictionary] = []
 var _enemies_alive: int = 0
 var _max_alive: int = 30
+var _daily: bool = false
+var _run_seed: int = 0
+var _fixed_seed: int = 0
+var _reveal_active: bool = false
+var _draft_wave_number: int = 0
 
 
-func setup(hero: Hero, enemy_parent: Node3D, arena_data: Dictionary, waves_override: Dictionary = {}) -> void:
+func setup(hero: Hero, enemy_parent: Node3D, arena_data: Dictionary, waves_override: Dictionary = {}, run_options: Dictionary = {}) -> void:
 	_hero = hero
 	_enemy_parent = enemy_parent
 	_arena_data = arena_data
@@ -39,19 +47,63 @@ func setup(hero: Hero, enemy_parent: Node3D, arena_data: Dictionary, waves_overr
 	if not waves_override.is_empty():
 		_waves_data = waves_override
 	_max_alive = int(_enemies_data.get("max_alive", 30))
-	_rng.randomize()
+	_daily = bool(run_options.get("daily", false))
+	_fixed_seed = int(run_options.get("seed", 0))
+	if _daily:
+		_run_seed = DailyRift.seed_for_today()
+	elif _fixed_seed != 0:
+		_run_seed = _fixed_seed
+	else:
+		_run_seed = 0
+
+	_upgrades = RunUpgrades.new()
+	_upgrades.setup()
+	if _hero != null:
+		_hero.set_run_upgrades(_upgrades)
+		_hero.refresh_upgrade_stats()
+
 	_overlay = ResultOverlay.new()
 	_overlay.name = "ResultOverlay"
 	add_child(_overlay)
 	_overlay.restart_requested.connect(restart)
+	_overlay.daily_requested.connect(restart_as_daily)
+
+	_draft_ui = UpgradeDraft.new()
+	_draft_ui.name = "UpgradeDraft"
+	add_child(_draft_ui)
+	_draft_ui.upgrade_picked.connect(_choose_upgrade)
+	_draft_ui.continue_pressed.connect(_on_reveal_continue)
+
+	_collection_panel = CollectionPanel.new()
+	_collection_panel.name = "CollectionPanel"
+	add_child(_collection_panel)
+	_collection_panel.setup(_upgrades)
+
 	EventBus.instance.enemy_spawned.connect(_on_enemy_spawned)
 	EventBus.instance.combatant_died.connect(_on_combatant_died)
 	_started = true
+	_start_run_seed()
 	_enter_intermission(float(_waves_data.get("first_wave_delay", 2.0)))
 
 
 func accepts_input() -> bool:
 	return _phase == "intermission" or _phase == "combat"
+
+
+func is_drafting() -> bool:
+	return _phase == "draft"
+
+
+func is_reveal_active() -> bool:
+	return _reveal_active
+
+
+func is_daily() -> bool:
+	return _daily
+
+
+func get_run_seed() -> int:
+	return _run_seed
 
 
 func get_phase() -> String:
@@ -79,31 +131,102 @@ func get_overlay() -> ResultOverlay:
 	return _overlay
 
 
+func get_draft_ui() -> UpgradeDraft:
+	return _draft_ui
+
+
+func get_collection_panel() -> CollectionPanel:
+	return _collection_panel
+
+
+func get_upgrades() -> RunUpgrades:
+	return _upgrades
+
+
+func get_draft_choices() -> Array[Dictionary]:
+	if _draft_ui == null:
+		return []
+	return _draft_ui.get_choices()
+
+
 func get_phase_text() -> String:
+	var text: String = ""
 	match _phase:
 		"intermission":
-			return "NEXT WAVE IN %.1fs" % maxf(_timer, 0.0)
+			text = "NEXT WAVE IN %.1fs" % maxf(_timer, 0.0)
 		"combat":
-			return "HOSTILES %d" % _enemies_alive
+			text = "HOSTILES %d" % _enemies_alive
+		"draft":
+			text = "CHOOSE AN UPGRADE"
 		"victory":
-			return "ALL WAVES CLEARED"
+			text = "ALL WAVES CLEARED"
 		"defeat":
-			return "YOU FELL"
-	return ""
+			text = "YOU FELL"
+	if _daily:
+		var best: Dictionary = DailyRift.get_best(_run_seed)
+		if bool(best.get("victory", false)):
+			text += " · BEST WON"
+		elif int(best.get("wave", 0)) > 0:
+			text += " · BEST W%d" % int(best["wave"])
+	return text
+
+
+func handle_ui_command(command: InputCommand) -> void:
+	if _phase == "draft" and _draft_ui != null:
+		_draft_ui.handle_command(command)
+		return
+	if command.collection and _collection_panel != null and (_phase == "intermission" or _phase == "victory" or _phase == "defeat"):
+		_collection_panel.toggle()
+
+
+func choose_upgrade(id: String) -> bool:
+	return _choose_upgrade(id)
 
 
 func restart() -> void:
+	if _daily:
+		_run_seed = DailyRift.seed_for_today()
+	elif _fixed_seed != 0:
+		_run_seed = _fixed_seed
+	else:
+		_run_seed = 0
+	_restart_common()
+
+
+func restart_as_daily() -> void:
+	_daily = true
+	_run_seed = DailyRift.seed_for_today()
+	_restart_common()
+
+
+func _restart_common() -> void:
 	_clear_enemies()
 	_pending_spawns.clear()
 	_enemies_alive = 0
 	_wave_index = -1
 	_wave_elapsed = 0.0
+	_reveal_active = false
+	if _draft_ui != null:
+		_draft_ui.hide_all()
+	if _collection_panel != null:
+		_collection_panel.hide_collection()
 	if _overlay != null:
 		_overlay.hide_result()
+	_upgrades.reset()
 	if _hero != null:
+		_hero.set_run_upgrades(_upgrades)
 		_hero.reset_for_new_run()
+	_start_run_seed()
 	EventBus.instance.game_restarted.emit()
 	_enter_intermission(float(_waves_data.get("first_wave_delay", 2.0)))
+
+
+func _start_run_seed() -> void:
+	if _run_seed != 0:
+		_rng.seed = _run_seed
+		seed(_run_seed)
+	else:
+		_rng.randomize()
 
 
 func _physics_process(delta: float) -> void:
@@ -223,13 +346,55 @@ func _on_wave_cleared() -> void:
 	if _wave_index >= waves.size() - 1:
 		_win()
 	else:
-		_enter_intermission(float(_waves_data.get("intermission", 3.0)))
+		_open_draft()
+
+
+func _open_draft() -> void:
+	_phase = "draft"
+	_reveal_active = false
+	_draft_wave_number = _wave_index + 1
+	var choices: Array[Dictionary] = _upgrades.roll_draft(_rng, _upgrades.get_draft_count())
+	if _draft_ui != null:
+		_draft_ui.show_draft(choices, _draft_wave_number)
+	EventBus.instance.draft_opened.emit()
+
+
+func _choose_upgrade(id: String) -> bool:
+	if _phase != "draft" or _reveal_active:
+		return false
+	if not _upgrades.apply(id):
+		return false
+	if _hero != null:
+		_hero.refresh_upgrade_stats()
+	var unlocked: Array[Dictionary] = _upgrades.check_fusions()
+	if not unlocked.is_empty():
+		_reveal_active = true
+		if _draft_ui != null:
+			_draft_ui.show_fusion_reveal(unlocked)
+		EventBus.instance.fusion_unlocked.emit(String(unlocked[0]["id"]))
+	else:
+		_finish_draft()
+	return true
+
+
+func _on_reveal_continue() -> void:
+	if _phase == "draft" and _reveal_active:
+		_finish_draft()
+
+
+func _finish_draft() -> void:
+	_reveal_active = false
+	if _draft_ui != null:
+		_draft_ui.hide_all()
+	EventBus.instance.draft_closed.emit()
+	_enter_intermission(float(_waves_data.get("intermission", 3.0)))
 
 
 func _win() -> void:
 	if _phase == "victory" or _phase == "defeat":
 		return
 	_phase = "victory"
+	_record_daily(true)
 	EventBus.instance.game_finished.emit(true)
 	_overlay.show_result(true, "All %d waves cleared" % get_wave_total())
 
@@ -238,8 +403,14 @@ func _lose() -> void:
 	if _phase == "victory" or _phase == "defeat":
 		return
 	_phase = "defeat"
+	_record_daily(false)
 	EventBus.instance.game_finished.emit(false)
 	_overlay.show_result(false, "The horde overwhelmed you")
+
+
+func _record_daily(victory: bool) -> void:
+	if _daily:
+		DailyRift.record(_run_seed, victory, get_wave_number())
 
 
 func _on_enemy_spawned(_enemy: Node) -> void:

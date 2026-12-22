@@ -32,6 +32,16 @@ func apply_damage(amount: float) -> float:
 	return dealt
 
 
+func set_max_hp(new_max: float) -> void:
+	var delta: float = new_max - max_hp
+	max_hp = maxf(new_max, 1.0)
+	if delta > 0.0:
+		current_hp = minf(max_hp, current_hp + delta)
+	else:
+		current_hp = minf(current_hp, max_hp)
+	changed.emit(current_hp, max_hp)
+
+
 func heal(amount: float) -> float:
 	if amount <= 0.0 or is_dead:
 		return 0.0

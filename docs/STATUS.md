@@ -1,25 +1,26 @@
 # Status
-Tasks: T00-T05 complete. Next: T06 Upgrade draft.
+Tasks: T00-T06 complete. Next: T07 Titan and Phantom.
 
-## Done (T05)
-- data/enemies.json: 4 types (Shard rusher, Spitter ranged, Bulwark frontal shield, Splitter 2 children) + shared tuning; max 30 alive.
-- data/waves.json: 5 waves with spawn schedules, 2 s start delay, 3 s intermission, perimeter spawns >= 9 m from hero.
-- src/actors/enemy.gd base + shard.gd, spitter.gd, bulwark.gd, splitter.gd: steering, knockback/stun, hit flash, death, >=0.5 s WarningShape telegraphs, hero damage through CombatSystem.
-- CombatSystem: get_incoming_damage_scale hook; Bulwark front arc 110 deg takes 15% damage, back takes 100%.
-- src/modes/survival.gd: wave scheduling, intermissions, win/lose, in-place restart, alive tracking (events), ResultOverlay.
-- src/ui/result_overlay.gd: VICTORY/DEFEATED panel with large RUN AGAIN button; mouse released on finish, recaptured on restart.
-- HUD: WAVE n / 5 + HOSTILES / NEXT WAVE / ALL WAVES CLEARED / YOU FELL; dummy bar hidden when no dummy (TrainingDummy now test-only, out of main).
-- Hero: apply_knockback(), reset_for_new_run(); abilities reset on restart.
-- Tests: tests/test_survival.gd (9), updated test_attack/test_juice/test_skeleton; 45 total.
-- Screenshots: artifacts/t05_enemies.png, t05_telegraph.png, t05_defeat.png, t05_victory.png.
+## Done (T06)
+- data/upgrades.json: 12 upgrades from docs/02 + 3 fusions; draft_count 3.
+- Fusions: Storm Herald (extra_projectile + chain_target), Supernova Guard (shield_after_dash + cooldown), Eternal Tempest (ult_charge + damage).
+- src/core/run_upgrades.gd: owned list, stat aggregation, seeded 3-choice draft rolls, fusion detection, reset.
+- Upgrade effects: +15% dmg, +20% speed, -12% cooldowns, +25 max HP, +1 arc bolt (spread), chain +1 target, 4% lifesteal, burn 2x2 over 1 s (BurnEffect), +50% knockback, +25% ult charge, 15 HP / 3 s shield after Static Dash, 10% crit x1.5 (crit numbers styled in HUD).
+- Fusion effects: Storm Herald = chain +2 targets & +40% dmg; Supernova Guard = dash radius/dmg +50% & shield x2; Eternal Tempest = storm radius +25%, duration +50%, dmg +25%.
+- Flow: wave cleared -> draft (player frozen, mouse released) -> pick card (click or 1/2/3) -> fusion reveal (CONTINUE) if any -> 3 s intermission. 4 drafts/run; restart resets build.
+- src/ui/upgrade_draft.gd, src/ui/collection_panel.gd; HUD hint "Tab - COLLECTION"; ResultOverlay gains a DAILY RIFT button.
+- Seeded Daily Rift (src/core/daily_rift.gd): YYYYMMDD seed, deterministic spawns/drafts/crit, in-memory best per seed; start with `-- --daily` or DAILY RIFT on the result screen; HUD shows DAILY - WAVE n/5 and BEST.
+- Input: added collection (Tab), choice_1..3 (1/2/3) actions + InputCommand fields.
+- Tests: tests/test_upgrades.gd (19); updated test_input / test_skeleton / test_survival; 65 total.
+- Screenshots: artifacts/t06_draft.png, t06_fusion.png, t06_collection.png, t06_daily.png.
 
 ## Verify
 - godot --headless --path . --import
 - godot --headless --path . --script tests/run_tests.gd
-- godot --path . --windowed --resolution 1280x720   (Play)
+- godot --path . --windowed --resolution 1280x720   (Play; add `-- --daily` for Daily Rift)
 
 ## Known
-- Spitter is a telegraphed ranged strike + red trace FX, not a physical pooled projectile.
-- Enemy art is placeholder primitives; real models/shaders are T08.
-- Wave 5 win/lose flow is tested with accelerated timings; full 5-wave data is validated separately.
-- No wave/win/lose audio yet; shake setting still in memory until T11.
+- Daily bests and collection are in memory / in-run only; versioned save + collection page are T11.
+- Fusion effects are logic/stat transforms; bespoke fusion VFX are not added (T08).
+- Burn refreshes per target instead of stacking.
+- Fusions need an exact pair; after wave 1 there are 4 drafts for 12 upgrades, so not every run reaches one.

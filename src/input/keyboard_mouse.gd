@@ -43,6 +43,13 @@ func poll(_delta: float) -> InputCommand:
 	command.jump = Input.is_action_just_pressed("jump")
 	command.dodge = Input.is_action_just_pressed("dodge")
 	command.pause = Input.is_action_just_pressed("pause")
+	command.collection = Input.is_action_just_pressed("collection")
+	if Input.is_action_just_pressed("choice_1"):
+		command.choice = 1
+	elif Input.is_action_just_pressed("choice_2"):
+		command.choice = 2
+	elif Input.is_action_just_pressed("choice_3"):
+		command.choice = 3
 	return command
 
 

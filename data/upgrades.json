@@ -1,0 +1,22 @@
+{
+  "draft_count": 3,
+  "upgrades": [
+    {"id": "damage", "name": "Overcharged Cells", "description": "+15% damage dealt", "effects": {"damage_multiplier_add": 0.15}},
+    {"id": "move_speed", "name": "Static Laces", "description": "+20% move speed", "effects": {"move_speed_multiplier_add": 0.20}},
+    {"id": "cooldown", "name": "Capacitor Array", "description": "-12% ability cooldowns", "effects": {"cooldown_multiplier_add": -0.12}},
+    {"id": "max_hp", "name": "Reinforced Casing", "description": "+25 max HP", "effects": {"max_hp_bonus_add": 25.0}},
+    {"id": "extra_projectile", "name": "Split Rail", "description": "+1 arc bolt projectile", "effects": {"extra_projectiles_add": 1.0}},
+    {"id": "chain_target", "name": "Forked Arc", "description": "Chain Lightning +1 target", "effects": {"chain_bonus_add": 1.0}},
+    {"id": "lifesteal", "name": "Siphon Coil", "description": "Lifesteal 4% of damage dealt", "effects": {"lifesteal_add": 0.04}},
+    {"id": "burn_on_hit", "name": "Ember Rounds", "description": "Hits burn for 2 damage x2 over 1s", "effects": {"burn_on_hit_add": 1.0, "burn_damage_per_tick": 2.0, "burn_ticks": 2.0, "burn_interval": 0.5}},
+    {"id": "knockback", "name": "Kinetic Amplifier", "description": "+50% knockback", "effects": {"knockback_multiplier_add": 0.5}},
+    {"id": "ult_charge", "name": "Storm Battery", "description": "+25% ultimate charge", "effects": {"ult_charge_multiplier_add": 0.25}},
+    {"id": "shield_after_dash", "name": "Aegis Arc", "description": "Static Dash grants a 15 HP shield for 3s", "effects": {"shield_after_dash_add": 1.0, "dash_shield": 15.0, "dash_shield_duration": 3.0}},
+    {"id": "crit", "name": "Lucky Spark", "description": "10% chance to crit for 1.5x damage", "effects": {"crit_chance_add": 0.10, "crit_multiplier": 1.5}}
+  ],
+  "fusions": [
+    {"id": "storm_herald", "name": "Storm Herald", "ability": "special", "requires": ["extra_projectile", "chain_target"], "description": "Chain Lightning hits +2 targets and deals +40% damage.", "effects": {"chain_targets_add": 2.0, "damage_multiplier": 1.4}},
+    {"id": "supernova_guard", "name": "Supernova Guard", "ability": "defensive", "requires": ["shield_after_dash", "cooldown"], "description": "Static Dash radius and damage +50%, and its shield is doubled.", "effects": {"radius_multiplier": 1.5, "damage_multiplier": 1.5, "shield_multiplier": 2.0}},
+    {"id": "eternal_tempest", "name": "Eternal Tempest", "ability": "ultimate", "requires": ["ult_charge", "damage"], "description": "City-Block Storm radius +25%, duration +50%, damage +25%.", "effects": {"radius_multiplier": 1.25, "duration_multiplier": 1.5, "damage_multiplier": 1.25}}
+  ]
+}

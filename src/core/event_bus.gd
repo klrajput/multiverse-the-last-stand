@@ -10,5 +10,8 @@ signal hero_action(hero: Node, action: String)
 signal enemy_spawned(enemy: Node)
 signal game_finished(victory: bool)
 signal game_restarted()
+signal draft_opened()
+signal draft_closed()
+signal fusion_unlocked(fusion_id: String)
 
 static var instance: EventBus = EventBus.new()

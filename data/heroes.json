@@ -22,7 +22,8 @@
         "knockback_up": 1.0,
         "stun": 0.05,
         "hitstop": 0.035,
-        "color": "#FFE500"
+        "color": "#FFE500",
+        "extra_spread_degrees": 10.0
       },
       "special": {
         "type": "chain_lightning",
