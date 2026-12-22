@@ -17,6 +17,7 @@ var _root: Control
 var _title: Label
 var _subtitle: Label
 var _stats: Label
+var _rewards: Label
 var _button: ShardButton
 var _daily_button: ShardButton
 var _menu_button: ShardButton
@@ -30,12 +31,14 @@ func _ready() -> void:
 	hide_result()
 
 
-func show_result(victory: bool, subtitle: String, stats: String = "") -> void:
+func show_result(victory: bool, subtitle: String, stats: String = "", rewards: String = "") -> void:
 	_title.text = "VICTORY" if victory else "DEFEATED"
 	_title.add_theme_color_override("font_color", VOLT if victory else TITAN)
 	_subtitle.text = subtitle
 	_stats.text = stats
 	_stats.visible = stats != ""
+	_rewards.text = rewards
+	_rewards.visible = rewards != ""
 	_button.set_accent(VOLT if victory else TITAN)
 	_root.visible = true
 	_shown = true
@@ -62,6 +65,10 @@ func get_subtitle_text() -> String:
 
 func get_stats_text() -> String:
 	return _stats.text
+
+
+func get_rewards_text() -> String:
+	return _rewards.text if _rewards != null else ""
 
 
 func get_run_again_button() -> ShardButton:
@@ -123,6 +130,14 @@ func _build() -> void:
 	_stats.add_theme_font_override("font", UiTheme.bold_font())
 	_stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(_stats)
+
+	_rewards = UiTheme.label("", 15, PAPER, false, 4)
+	_rewards.name = "Rewards"
+	_rewards.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_rewards.add_theme_font_override("font", UiTheme.bold_font())
+	_rewards.add_theme_color_override("font_color", FRACTURE)
+	_rewards.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(_rewards)
 
 	var spacer := Control.new()
 	spacer.name = "Spacer"

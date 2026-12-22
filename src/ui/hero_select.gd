@@ -22,6 +22,7 @@ var _left_panel: PanelContainer
 var _right_panel: PanelContainer
 var _name_label: Label
 var _role_label: Label
+var _mastery_label: Label
 var _tagline_label: Label
 var _stats_box: HBoxContainer
 var _abilities_box: VBoxContainer
@@ -140,11 +141,19 @@ func _hero_color(hero_id: String) -> Color:
 func refresh() -> void:
 	if _root == null:
 		return
+	Progression.instance.ensure_loaded()
 	var hero: Dictionary = _heroes.get(_selected, {})
 	var color: Color = _hero_color(_selected)
 	_name_label.text = String(hero.get("name", _selected)).to_upper()
 	_name_label.add_theme_color_override("font_color", color)
 	_role_label.text = String(hero.get("role", ""))
+	var mastery: Dictionary = Progression.instance.get_mastery(_selected)
+	var mastery_text: String = "MASTERY LV %d / %d · %s" % [int(mastery["level"]), int(mastery["max_level"]), String(mastery["title"])]
+	if bool(mastery["maxed"]):
+		mastery_text += "  ·  MAX"
+	else:
+		mastery_text += "  ·  %d / %d XP" % [int(mastery["xp_into_level"]), int(mastery["xp_needed"])]
+	_mastery_label.text = mastery_text
 	_tagline_label.text = String(hero.get("tagline", ""))
 	_left_panel.add_theme_stylebox_override("panel", UiTheme.panel_style(color, UiTheme.PANEL_BG, 2, 26))
 	_refresh_stats(hero)
@@ -243,6 +252,10 @@ func _build() -> void:
 	_role_label = UiTheme.label("", 16, UiTheme.DIM, false, 0)
 	_role_label.name = "HeroRole"
 	left_column.add_child(_role_label)
+	_mastery_label = UiTheme.label("", 14, UiTheme.FRACTURE, false, 4)
+	_mastery_label.name = "HeroMastery"
+	_mastery_label.add_theme_font_override("font", UiTheme.bold_font())
+	left_column.add_child(_mastery_label)
 	_stats_box = HBoxContainer.new()
 	_stats_box.name = "Stats"
 	_stats_box.add_theme_constant_override("separation", 10)

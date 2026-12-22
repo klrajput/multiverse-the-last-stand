@@ -1,27 +1,25 @@
 # Status
-Tasks: T00-T10 complete. Next: T11 Progression (prompts/TASKS.md).
+Tasks: T00-T11 complete. Next: T12 Arena (prompts/TASKS.md).
 
-## Done (T10 UI)
-- Flow in `src/main.gd`: windowed launch -> MainMenu -> HeroSelect -> run -> results (Run Again / Daily Rift / Main Menu); headless and `--hero=<id>` still jump straight into a run. HeroPicker removed.
-- `src/ui/main_menu.gd`: MULTIVERSE / THE LAST STAND over the rotating stage hero; PLAY (primary), DAILY RIFT, SETTINGS, QUIT (hidden on mobile); keys 1/2/3; Bungee + Chakra Petch, slanted shard buttons.
-- `src/ui/hero_select.gd`: rotating 3D hero on the arena stage (rebuilt per hero), hero file (role, HP/DMG/SPEED, tagline, 4 abilities with hotkey + description from data/heroes.json), three hero cards, START RUN / BACK, daily badge; keys 1/2/3 select, Enter start, Esc back.
-- `src/ui/shard_button.gd` + `src/ui/ui_theme.gd` helpers: parallelogram buttons (primary/secondary/ghost/card, selected, hover/focus/pressed, drop shadow) and shard panels from one code-built Theme.
-- `src/ui/pause_menu.gd`: RESUME, SETTINGS, RESTART RUN, MAIN MENU; Esc resumes; tree is paused (process_mode split: game nodes PAUSABLE, menus/settings/reminder ALWAYS); HUD PAUSE button + "Esc · PAUSE" hint.
-- `src/ui/settings_panel.gd` + `data/settings.json` + `src/core/game_settings.gd`: master volume (Master bus), look sensitivity (scales mouse look in main), camera shake (existing slider), graphics preset LOW/MEDIUM/HIGH (3D scale 70/85/100% + shadows), break reminder toggle; values apply immediately; old node paths kept.
-- `src/ui/break_reminder.gd`: TAKE A BREAK? after 60 min of active run time (configurable, switchable off), pauses the run; KEEP PLAYING or MAIN MENU; timer resets after dismissal.
-- `src/ui/result_overlay.gd` + Survival run stats: VICTORY/DEFEATED, subtitle, "WAVE x/5 · TIME mm:ss · UPGRADES n · ENEMIES n", large RUN AGAIN (88 px, focused), DAILY RIFT, MAIN MENU.
-- InputCommand.confirm (ui_accept) in input/; tests: new tests/test_ui.gd (17); updated test_heroes/test_juice; total 109 passing.
-- Screenshots: artifacts/t10_menu.png, t10_hero_select_volt|titan.png, t10_run_hud.png, t10_pause.png, t10_settings.png, t10_break_reminder.png, t10_results_victory|defeat.png, t10_menu_after_run.png, t10_*_2400.png.
+## Done (T11 Progression)
+- `src/core/save_system.gd`: versioned local save (`user://save.json`, version 1, JSON), atomic temp+rename write, defaults/normalisation, v0->v1 migration, corrupt/future-version backup (.bak) + fallback; configurable path for tests.
+- `src/core/progression.gd`: player XP + 30-level curve, credits, 5 mastery levels/titles per hero, persistent ever-collected upgrades/fusions, daily missions (3 per local day, seeded 50 deterministic pool, progress, one-time rewards, reset on new day), Daily Rift bests, totals, near-miss line, run recording (`record_run`), saved settings apply/capture; all persisted.
+- `data/progression.json`: XP curve, mastery thresholds/titles, run XP/credit/mastery rewards, daily mission pool (7 missions).
+- Survival: counts ultimates, builds run summary (hero, waves, kills, boss, upgrades, fusions, ultimates, time, daily), records rewards on win/loss/boss, persists daily bests via DailyRift -> Progression, shows rewards + "NEXT:" near-miss on results; `get_last_rewards()`.
+- `src/core/daily_rift.gd` now persists bests through Progression (same static API; tests kept).
+- UI: `src/ui/collection_page.gd` (Collection from main menu: player level/credits, hero mastery bars, daily missions, discovered upgrades/fusions, CLOSE); MainMenu profile line + COLLECTION button (keys 1 PLAY, 2 DAILY RIFT, 3 COLLECTION); HeroSelect mastery line; ResultOverlay rewards block; settings now saved in the profile and restored on launch.
+- Tests: new `tests/test_t11.gd` (12); test_ui updated for collection/settings persistence; runner isolates the save (`user://test_save.json`); total 122 passing.
+- Verified persistence across two separate processes on the real save path: write -> reopen -> XP 388 / credits 202 / level 3 / Phantom mastery 2 ADEPT / 3 upgrades / version 1 all intact (`PERSIST_OK=true`; save cleaned after check).
+- Screenshots: artifacts/t11_menu.png, t11_collection.png, t11_hero_select.png, t11_results.png.
 
 ## Verify
 - godot --headless --path . --import
 - godot --headless --path . --script tests/run_tests.gd
-- godot --path . --windowed --resolution 1280x720   (menu -> Play -> hero -> Start; Esc pause; results)
+- godot --path . --windowed --resolution 1280x720 (play a run, quit, relaunch: menu/Collection show the same XP, credits, mastery, missions, collection)
 
 ## Known
-- Settings live in memory only and reset on restart (versioned save arrives in T11); no key rebinding.
-- Graphics presets only change 3D resolution scale + sun shadows on the mobile renderer; no MSAA/texture tiers.
-- Menus/pause/settings use normal Godot Buttons so touch taps work, but there is no dedicated touch menu layout (T14); HUD PAUSE button is the mobile pause entry.
-- Only main flow + stats in tests; XP/credits/collection persistence and hero-specific daily bests wait for T11.
-- 2400x1080 verified through a 2104x1080 window capture (macOS clamps the window); layout anchors/expand correctly.
-- Known T08/T09 gaps unchanged (generic boss audio, primitive boss/enemy rigs).
+- Credits have no spending sink yet (shop is out of 0.1 scope); they accumulate and display.
+- Daily missions progress is credited at run end (not live during a run) and rewards auto-grant; no manual claim button; day rollover uses local calendar date.
+- Mastery levels are XP/title only (no per-hero unlock rewards); weekly hero challenge not included in T11.
+- Save is local JSON only (no cloud/anti-cheat); migration exists for v0->v1; no "erase progress" button in UI (API only); tests use an isolated save path.
+- Balance numbers in data/progression.json are test-driven only, not playtested; in-run Tab collection still shows the current run build only.

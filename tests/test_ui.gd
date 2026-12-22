@@ -77,26 +77,30 @@ func test_main_menu_buttons_and_keys() -> void:
 	var events: Array[String] = []
 	menu.play_requested.connect(func() -> void: events.append("play"))
 	menu.daily_requested.connect(func() -> void: events.append("daily"))
+	menu.collection_requested.connect(func() -> void: events.append("collection"))
 	menu.settings_requested.connect(func() -> void: events.append("settings"))
 	menu.quit_requested.connect(func() -> void: events.append("quit"))
 	menu.open()
 	check(menu.is_open(), "menu opens")
-	for key in ["play", "daily", "settings", "quit"]:
+	for key in ["play", "daily", "collection", "settings", "quit"]:
 		check(menu.get_button(key) != null, "menu button exists: " + key)
 	check_eq(menu.get_button("play").get_label_text(), "PLAY", "play button label")
 	check_eq(menu.get_button("daily").get_label_text(), "DAILY RIFT", "daily button label")
+	check_eq(menu.get_button("collection").get_label_text(), "COLLECTION", "collection button label")
 	check(menu.get_button("quit").visible, "quit is visible on desktop")
+	check(menu.get_profile_text().contains("CREDITS"), "menu shows the profile credits line")
 	menu.get_button("play").pressed.emit()
 	menu.get_button("daily").pressed.emit()
+	menu.get_button("collection").pressed.emit()
 	menu.get_button("settings").pressed.emit()
 	menu.get_button("quit").pressed.emit()
-	check_eq(events, ["play", "daily", "settings", "quit"] as Array[String], "menu buttons emit their requests")
+	check_eq(events, ["play", "daily", "collection", "settings", "quit"] as Array[String], "menu buttons emit their requests")
 	events.clear()
 	for choice in [1, 2, 3]:
 		var command := InputCommand.new()
 		command.choice = choice
 		menu.handle_command(command)
-	check_eq(events, ["play", "daily", "settings"] as Array[String], "keys 1/2/3 trigger the first three actions")
+	check_eq(events, ["play", "daily", "collection"] as Array[String], "keys 1/2/3 trigger play, daily and collection")
 	menu.hide_menu()
 	check(not menu.is_open(), "menu hides")
 	menu.queue_free()
@@ -453,6 +457,41 @@ func test_main_menu_daily_flow() -> void:
 	GameSettings.reset_defaults()
 
 
+func test_main_collection_page_flow() -> void:
+	GameSettings.reset_defaults()
+	Progression.instance.reset_profile()
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	_tree().root.add_child(main)
+	for _i in 4:
+		await _tree().physics_frame
+	main.call("_return_to_menu")
+	for _i in 3:
+		await _tree().process_frame
+	var menu := main.get_node("MainMenu") as MainMenu
+	var page := main.get_node_or_null("CollectionPage") as CollectionPage
+	check(page != null, "main has a collection page")
+	check(page != null and not page.is_open(), "collection page starts closed")
+	if menu != null:
+		menu.get_button("collection").pressed.emit()
+		await _tree().process_frame
+	check(page != null and page.is_open(), "COLLECTION opens the collection page from the menu")
+	if page != null:
+		var text: String = page.get_text()
+		check(text.contains("COLLECTION"), "collection page title")
+		check(text.contains("HEROES & MASTERY"), "collection page has hero mastery")
+		check(text.contains("DAILY MISSIONS"), "collection page lists daily missions")
+		check(text.contains("UPGRADES"), "collection page lists upgrades")
+		check(text.contains("FUSIONS"), "collection page lists fusions")
+	await _press_action("pause")
+	check(page != null and not page.is_open(), "Esc closes the collection page")
+	await _tree().process_frame
+	check(menu != null and menu.is_open(), "closing the collection page returns to the menu")
+	main.queue_free()
+	await _tree().process_frame
+	Progression.instance.reset_profile()
+	GameSettings.reset_defaults()
+
+
 func test_main_settings_apply_audio_graphics_sensitivity() -> void:
 	GameSettings.reset_defaults()
 	var main: Node = load("res://scenes/main.tscn").instantiate()
@@ -495,6 +534,8 @@ func test_main_settings_apply_audio_graphics_sensitivity() -> void:
 	await _tree().process_frame
 	check(absf(main.get_viewport().scaling_3d_scale - 0.7) < 0.001, "low preset scales 3D resolution to 70%")
 	check(not sun.shadow_enabled, "low preset turns shadows off")
+	check_eq(String(Progression.instance.get_saved_settings().get("graphics_preset", "")), "low", "graphics preset is saved in the profile")
+	check(absf(float(Progression.instance.get_saved_settings().get("master_volume", 0.0)) - 0.8) < 0.001, "volume change is saved in the profile")
 	settings.set_graphics_preset("medium")
 	await _tree().process_frame
 	check(absf(main.get_viewport().scaling_3d_scale - 0.85) < 0.001, "medium preset scales 3D resolution to 85%")
@@ -512,6 +553,7 @@ func test_main_settings_apply_audio_graphics_sensitivity() -> void:
 	check(not _tree().paused, "run unpaused for the sensitivity check")
 	# Sensitivity scales mouse look.
 	settings.set_sensitivity_percent(200.0)
+	check(absf(float(Progression.instance.get_saved_settings().get("look_sensitivity", 0.0)) - 2.0) < 0.001, "look sensitivity is saved in the profile")
 	var yaw_before: float = rig.yaw
 	var motion := InputEventMouseMotion.new()
 	motion.relative = Vector2(100.0, 0.0)
@@ -530,12 +572,12 @@ func test_main_settings_apply_audio_graphics_sensitivity() -> void:
 
 func test_main_break_reminder_flow() -> void:
 	GameSettings.reset_defaults()
-	GameSettings.break_reminder_enabled = true
-	GameSettings.break_reminder_minutes = 0.02
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	_tree().root.add_child(main)
 	for _i in 4:
 		await _tree().physics_frame
+	GameSettings.break_reminder_enabled = true
+	GameSettings.break_reminder_minutes = 0.02
 	var reminder := main.get_node_or_null("BreakReminder") as BreakReminder
 	var hero := main.get_node_or_null("Hero") as Hero
 	check(reminder != null and hero != null, "break reminder and hero exist")
@@ -582,10 +624,12 @@ func test_main_break_reminder_flow() -> void:
 
 func test_break_reminder_switch_off_skips() -> void:
 	GameSettings.reset_defaults()
-	GameSettings.break_reminder_enabled = false
-	GameSettings.break_reminder_minutes = 0.01
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	_tree().root.add_child(main)
+	for _i in 4:
+		await _tree().physics_frame
+	GameSettings.break_reminder_enabled = false
+	GameSettings.break_reminder_minutes = 0.01
 	for _i in 120:
 		await _tree().process_frame
 	var reminder := main.get_node_or_null("BreakReminder") as BreakReminder

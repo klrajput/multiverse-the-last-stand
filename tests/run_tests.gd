@@ -7,6 +7,9 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	SaveSystem.save_path = "user://test_save.json"
+	SaveSystem.delete_save()
+	Progression.instance.reload()
 	var files: Array[String] = []
 	var dir := DirAccess.open("res://tests")
 	if dir == null:
@@ -47,6 +50,8 @@ func _run() -> void:
 				failure_count += suite_failures.size()
 				print("FAIL  %s :: %s (%d checks)" % [file, method_name, suite_failures.size()])
 
+	SaveSystem.delete_save()
+	SaveSystem.save_path = SaveSystem.DEFAULT_SAVE_PATH
 	var status := "OK" if failure_count == 0 else "FAILED"
 	print("TESTS: %d run, %d failed checks - %s" % [test_count, failure_count, status])
 	quit(0 if failure_count == 0 else 1)

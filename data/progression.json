@@ -1,0 +1,26 @@
+{
+  "save_version": 1,
+  "player": {"xp_base": 100, "xp_growth": 1.4, "max_level": 30},
+  "mastery": {
+    "levels": 5,
+    "thresholds": [0, 120, 320, 620, 1000],
+    "titles": ["ROOKIE", "ADEPT", "VETERAN", "ELITE", "LEGEND"]
+  },
+  "run_rewards": {
+    "xp": {"win": 120, "wave": 12, "enemy": 2, "boss": 80, "upgrade": 4, "ultimate": 2},
+    "credits": {"win": 60, "wave": 4, "enemy": 1, "boss": 40},
+    "mastery_xp": {"win": 120, "wave": 12, "enemy": 2, "boss": 80, "upgrade": 4, "ultimate": 2}
+  },
+  "daily_missions": {
+    "count": 3,
+    "pool": [
+      {"id": "play_runs", "name": "Play 2 runs", "metric": "runs", "target": 2, "credits": 30, "xp": 40},
+      {"id": "clear_waves", "name": "Clear 6 waves", "metric": "waves", "target": 6, "credits": 35, "xp": 40},
+      {"id": "defeat_enemies", "name": "Defeat 30 enemies", "metric": "kills", "target": 30, "credits": 25, "xp": 30},
+      {"id": "pick_upgrades", "name": "Pick 5 upgrades", "metric": "upgrades", "target": 5, "credits": 20, "xp": 25},
+      {"id": "use_ultimates", "name": "Use 3 ultimates", "metric": "ultimates", "target": 3, "credits": 20, "xp": 25},
+      {"id": "win_run", "name": "Win a run", "metric": "wins", "target": 1, "credits": 60, "xp": 80},
+      {"id": "kill_boss", "name": "Defeat the Void Beast", "metric": "bosses", "target": 1, "credits": 70, "xp": 90}
+    ]
+  }
+}

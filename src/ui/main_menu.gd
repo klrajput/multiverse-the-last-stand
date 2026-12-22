@@ -5,12 +5,14 @@ extends CanvasLayer
 
 signal play_requested
 signal daily_requested
+signal collection_requested
 signal settings_requested
 signal quit_requested
 
 var _root: Control
 var _open: bool = false
 var _buttons: Dictionary = {}
+var _profile_label: Label
 
 
 func _ready() -> void:
@@ -21,10 +23,24 @@ func _ready() -> void:
 
 
 func open() -> void:
+	_refresh_profile()
 	_open = true
 	_root.visible = true
 	if _buttons.has("play"):
 		(_buttons["play"] as ShardButton).grab_focus()
+
+
+func _refresh_profile() -> void:
+	if _profile_label == null:
+		return
+	Progression.instance.ensure_loaded()
+	var player: Dictionary = Progression.instance.get_player_progress()
+	var missions: Array[Dictionary] = Progression.instance.get_missions()
+	_profile_label.text = "LV %d  ·  %d CREDITS  ·  MISSIONS %d / %d" % [int(player["level"]), Progression.instance.get_credits(), Progression.instance.get_completed_mission_count(), missions.size()]
+
+
+func get_profile_text() -> String:
+	return _profile_label.text if _profile_label != null else ""
 
 
 func hide_menu() -> void:
@@ -49,7 +65,7 @@ func handle_command(command: InputCommand) -> void:
 	elif command.choice == 2:
 		daily_requested.emit()
 	elif command.choice == 3:
-		settings_requested.emit()
+		collection_requested.emit()
 
 
 func _build() -> void:
@@ -69,50 +85,57 @@ func _build() -> void:
 	panel.anchor_bottom = 1.0
 	panel.offset_left = 48.0
 	panel.offset_right = 512.0
-	panel.offset_top = 56.0
-	panel.offset_bottom = -56.0
-	panel.add_theme_stylebox_override("panel", UiTheme.panel_style(UiTheme.FRACTURE, UiTheme.PANEL_BG, 2, 28))
+	panel.offset_top = 32.0
+	panel.offset_bottom = -32.0
+	panel.add_theme_stylebox_override("panel", UiTheme.panel_style(UiTheme.FRACTURE, UiTheme.PANEL_BG, 2, 24))
 	_root.add_child(panel)
 
 	var column := VBoxContainer.new()
 	column.name = "Column"
-	column.add_theme_constant_override("separation", 12)
+	column.add_theme_constant_override("separation", 8)
 	panel.add_child(column)
 
 	var tag := UiTheme.label("NEO EARTH · LAST STAND", 14, UiTheme.FRACTURE, false, 4)
 	tag.name = "Tag"
 	column.add_child(tag)
 
-	var title := UiTheme.label("MULTIVERSE", 54, UiTheme.VOLT, true, 10)
+	var title := UiTheme.label("MULTIVERSE", 50, UiTheme.VOLT, true, 10)
 	title.name = "Title"
 	column.add_child(title)
 
-	var subtitle := UiTheme.label("THE LAST STAND", 30, UiTheme.FRACTURE, true, 8)
+	var subtitle := UiTheme.label("THE LAST STAND", 27, UiTheme.FRACTURE, true, 8)
 	subtitle.name = "Subtitle"
 	column.add_child(subtitle)
 
-	var tagline := UiTheme.label("Three heroes. Five waves. One Void Beast.\nSurvive Neo Earth's last stand.", 17, UiTheme.DIM)
+	var tagline := UiTheme.label("Three heroes. Five waves. One Void Beast.\nSurvive Neo Earth's last stand.", 15, UiTheme.DIM)
 	tagline.name = "Tagline"
 	tagline.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(tagline)
+
+	_profile_label = UiTheme.label("LV 1  ·  0 CREDITS  ·  MISSIONS 0 / 3", 14, UiTheme.FRACTURE, false, 4)
+	_profile_label.name = "ProfileLine"
+	_profile_label.add_theme_font_override("font", UiTheme.bold_font())
+	column.add_child(_profile_label)
 
 	var spacer := Control.new()
 	spacer.name = "Spacer"
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(spacer)
 
-	_buttons["play"] = _make_button(column, "Play", "PLAY", "primary", UiTheme.VOLT, 28, 60.0)
+	_buttons["play"] = _make_button(column, "Play", "PLAY", "primary", UiTheme.VOLT, 26, 54.0)
 	(_buttons["play"] as ShardButton).pressed.connect(func() -> void: play_requested.emit())
-	_buttons["daily"] = _make_button(column, "Daily", "DAILY RIFT", "secondary", UiTheme.PHANTOM, 22, 54.0)
+	_buttons["daily"] = _make_button(column, "Daily", "DAILY RIFT", "secondary", UiTheme.PHANTOM, 20, 46.0)
 	(_buttons["daily"] as ShardButton).pressed.connect(func() -> void: daily_requested.emit())
-	_buttons["settings"] = _make_button(column, "Settings", "SETTINGS", "secondary", UiTheme.FRACTURE, 22, 54.0)
+	_buttons["collection"] = _make_button(column, "Collection", "COLLECTION", "secondary", UiTheme.FRACTURE, 20, 46.0)
+	(_buttons["collection"] as ShardButton).pressed.connect(func() -> void: collection_requested.emit())
+	_buttons["settings"] = _make_button(column, "Settings", "SETTINGS", "secondary", UiTheme.FRACTURE, 20, 46.0)
 	(_buttons["settings"] as ShardButton).pressed.connect(func() -> void: settings_requested.emit())
-	_buttons["quit"] = _make_button(column, "Quit", "QUIT", "ghost", UiTheme.FRACTURE, 18, 46.0)
+	_buttons["quit"] = _make_button(column, "Quit", "QUIT", "ghost", UiTheme.FRACTURE, 17, 40.0)
 	(_buttons["quit"] as ShardButton).pressed.connect(func() -> void: quit_requested.emit())
 	var mobile: bool = OS.has_feature("mobile") or DisplayServer.is_touchscreen_available()
 	(_buttons["quit"] as ShardButton).visible = not mobile
 
-	var hint := UiTheme.label("1 · PLAY    2 · DAILY RIFT    3 · SETTINGS    Enter · SELECT", 13, UiTheme.DIM)
+	var hint := UiTheme.label("1 · PLAY   2 · DAILY RIFT   3 · COLLECTION   ENTER · SELECT", 12, UiTheme.DIM)
 	hint.name = "Hint"
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(hint)

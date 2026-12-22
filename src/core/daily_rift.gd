@@ -1,9 +1,7 @@
 class_name DailyRift
 extends RefCounted
-## T06 seeded Daily Rift: one seed per calendar day, in-memory best tracking
-## (persistent save arrives in T11).
-
-static var _best: Dictionary = {}
+## T06/T11 seeded Daily Rift: one seed per calendar day, same horde for everyone.
+## Best scores are stored in the versioned save through Progression (T11).
 
 
 static func seed_for_date(year: int, month: int, day: int) -> int:
@@ -16,21 +14,15 @@ static func seed_for_today() -> int:
 
 
 static func record(seed_value: int, victory: bool, wave_reached: int) -> bool:
-	var previous: Dictionary = _best.get(seed_value, {"wave": 0, "victory": false})
-	var new_best: bool = victory and not bool(previous.get("victory", false))
-	if wave_reached > int(previous.get("wave", 0)):
-		new_best = true
-	if victory or new_best:
-		_best[seed_value] = {
-			"wave": maxi(wave_reached, int(previous.get("wave", 0))),
-			"victory": victory or bool(previous.get("victory", false)),
-		}
-	return new_best
+	Progression.instance.ensure_loaded()
+	return Progression.instance.record_daily_best(seed_value, victory, wave_reached)
 
 
 static func get_best(seed_value: int) -> Dictionary:
-	return _best.get(seed_value, {"wave": 0, "victory": false})
+	Progression.instance.ensure_loaded()
+	return Progression.instance.get_daily_best(seed_value)
 
 
 static func clear_bests() -> void:
-	_best.clear()
+	Progression.instance.ensure_loaded()
+	Progression.instance.clear_daily_bests()

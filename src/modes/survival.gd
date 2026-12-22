@@ -44,6 +44,8 @@ var _boss_pending: bool = false
 var _boss_after_draft: bool = false
 var _run_time: float = 0.0
 var _kills: int = 0
+var _ultimates_used: int = 0
+var _last_rewards: Dictionary = {}
 
 
 func setup(hero: Hero, enemy_parent: Node3D, arena_data: Dictionary, waves_override: Dictionary = {}, run_options: Dictionary = {}) -> void:
@@ -90,6 +92,7 @@ func setup(hero: Hero, enemy_parent: Node3D, arena_data: Dictionary, waves_overr
 
 	EventBus.instance.enemy_spawned.connect(_on_enemy_spawned)
 	EventBus.instance.combatant_died.connect(_on_combatant_died)
+	EventBus.instance.ability_used.connect(_on_ability_used)
 	_started = true
 	_start_run_seed()
 	_enter_intermission(float(_waves_data.get("first_wave_delay", 2.0)))
@@ -156,6 +159,14 @@ func get_run_time() -> float:
 
 func get_kills() -> int:
 	return _kills
+
+
+func get_ultimates_used() -> int:
+	return _ultimates_used
+
+
+func get_last_rewards() -> Dictionary:
+	return _last_rewards
 
 
 func get_overlay() -> ResultOverlay:
@@ -251,6 +262,8 @@ func _restart_common() -> void:
 	_boss_after_draft = false
 	_run_time = 0.0
 	_kills = 0
+	_ultimates_used = 0
+	_last_rewards = {}
 	if _draft_ui != null:
 		_draft_ui.hide_all()
 	if _collection_panel != null:
@@ -458,7 +471,7 @@ func _on_boss_defeated() -> void:
 	_boss_pending = false
 	_kills += 1
 	_clear_boss_adds()
-	_win("Void Beast vanquished")
+	_win("Void Beast vanquished", true)
 
 
 func _clear_boss_adds() -> void:
@@ -516,14 +529,15 @@ func _finish_draft() -> void:
 		_enter_intermission(float(_waves_data.get("intermission", 3.0)))
 
 
-func _win(subtitle: String = "") -> void:
+func _win(subtitle: String = "", boss_defeated: bool = false) -> void:
 	if _phase == "victory" or _phase == "defeat":
 		return
 	_phase = "victory"
 	_record_daily(true)
+	var rewards: Dictionary = _record_run_rewards(true, boss_defeated)
 	EventBus.instance.game_finished.emit(true)
 	var message: String = subtitle if subtitle != "" else "All %d waves cleared" % get_wave_total()
-	_overlay.show_result(true, message, _run_stats())
+	_overlay.show_result(true, message, _run_stats(), _format_rewards(rewards))
 
 
 func _lose() -> void:
@@ -532,8 +546,67 @@ func _lose() -> void:
 	var boss_fight: bool = _phase == "boss"
 	_phase = "defeat"
 	_record_daily(false)
+	var rewards: Dictionary = _record_run_rewards(false, false)
 	EventBus.instance.game_finished.emit(false)
-	_overlay.show_result(false, "The Void Beast claimed you" if boss_fight else "The horde overwhelmed you", _run_stats())
+	_overlay.show_result(false, "The Void Beast claimed you" if boss_fight else "The horde overwhelmed you", _run_stats(), _format_rewards(rewards))
+
+
+func _record_run_rewards(victory: bool, boss_defeated: bool) -> Dictionary:
+	var summary: Dictionary = _build_run_summary(victory, boss_defeated)
+	var rewards: Dictionary = Progression.instance.record_run(summary)
+	_last_rewards = rewards
+	return rewards
+
+
+func _build_run_summary(victory: bool, boss_defeated: bool) -> Dictionary:
+	return {
+		"victory": victory,
+		"hero": String(_hero.hero_id) if _hero != null else "volt",
+		"wave_reached": get_wave_number(),
+		"waves_cleared": get_wave_total() if victory else maxi(_wave_index, 0),
+		"kills": _kills,
+		"boss": boss_defeated,
+		"upgrades": _upgrades.get_owned_ids().duplicate(),
+		"upgrades_picked": _upgrades.get_owned_ids().size(),
+		"fusions": _upgrades.get_fusion_ids().duplicate(),
+		"ultimates": _ultimates_used,
+		"time": _run_time,
+		"daily": _daily,
+		"seed": _run_seed,
+	}
+
+
+func _format_rewards(rewards: Dictionary) -> String:
+	if rewards.is_empty():
+		return ""
+	var lines: Array[String] = []
+	var xp_gain: int = int(rewards.get("xp", 0))
+	var credit_gain: int = int(rewards.get("credits", 0))
+	var level_after: int = int(rewards.get("player_level_after", 1))
+	var level_before: int = int(rewards.get("player_level_before", level_after))
+	var level_text: String = "PLAYER LEVEL %d" % level_after
+	if level_after > level_before:
+		level_text += "  ·  LEVEL UP!"
+	lines.append("REWARDS  +%d XP  ·  +%d CREDITS  ·  %s" % [xp_gain, credit_gain, level_text])
+	var hero_name: String = String(rewards.get("hero", "")).to_upper()
+	var mastery_after: int = int(rewards.get("mastery_level_after", 1))
+	var mastery_before: int = int(rewards.get("mastery_level_before", mastery_after))
+	var mastery_text: String = "%s MASTERY LV %d · %s" % [hero_name, mastery_after, String(rewards.get("mastery_title_after", "ROOKIE"))]
+	if mastery_after > mastery_before:
+		mastery_text += "  ·  LEVEL UP!"
+	else:
+		mastery_text += "  ·  +%d XP" % int(rewards.get("mastery_xp", 0))
+	lines.append(mastery_text)
+	for mission: Dictionary in rewards.get("missions_completed", []):
+		lines.append("DAILY MISSION DONE: %s  (+%d CREDITS, +%d XP)" % [String(mission.get("name", "")), int(mission.get("credits", 0)), int(mission.get("xp", 0))])
+	if String(rewards.get("near_miss", "")) != "":
+		lines.append("NEXT: %s" % String(rewards.get("near_miss", "")))
+	return "\n".join(lines)
+
+
+func _on_ability_used(hero: Node, slot: String) -> void:
+	if slot == "ultimate" and hero != null and hero == _hero:
+		_ultimates_used += 1
 
 
 func _record_daily(victory: bool) -> void:

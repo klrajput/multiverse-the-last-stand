@@ -24,6 +24,7 @@ var _screen_crack: ScreenCrack
 var _settings_panel: SettingsPanel
 var _main_menu: MainMenu
 var _hero_select: HeroSelect
+var _collection_page: CollectionPage
 var _pause_menu: PauseMenu
 var _break_reminder: BreakReminder
 var _survival: SurvivalMode
@@ -44,6 +45,7 @@ var _slowmo_end_ms: int = 0
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	GameSettings.ensure_defaults()
+	Progression.instance.setup()
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	_run_options = {"daily": args.has("--daily")}
 	for argument in args:
@@ -77,6 +79,10 @@ func _physics_process(delta: float) -> void:
 	if command == null:
 		return
 	if _state == "menu":
+		if _collection_page != null and _collection_page.is_open():
+			if command.pause:
+				_collection_page.close()
+			return
 		if _settings_panel != null and _settings_panel.is_open():
 			if command.pause:
 				_close_settings()
@@ -139,6 +145,7 @@ func _build_menus() -> void:
 	add_child(_main_menu)
 	_main_menu.play_requested.connect(_on_menu_play)
 	_main_menu.daily_requested.connect(_on_menu_daily)
+	_main_menu.collection_requested.connect(_on_menu_collection)
 	_main_menu.settings_requested.connect(_on_menu_settings)
 	_main_menu.quit_requested.connect(_on_menu_quit)
 
@@ -148,6 +155,11 @@ func _build_menus() -> void:
 	_hero_select.hero_confirmed.connect(_on_hero_confirmed)
 	_hero_select.back_requested.connect(_open_main_menu)
 	_hero_select.hero_preview_changed.connect(_show_stage_hero)
+
+	_collection_page = CollectionPage.new()
+	_collection_page.name = "CollectionPage"
+	add_child(_collection_page)
+	_collection_page.closed.connect(_on_collection_closed)
 
 	_pause_menu = PauseMenu.new()
 	_pause_menu.name = "PauseMenu"
@@ -201,6 +213,8 @@ func _open_main_menu() -> void:
 		_break_reminder.hide_reminder()
 	if _hero_select != null:
 		_hero_select.hide_select()
+	if _collection_page != null:
+		_collection_page.hide_page()
 	if _main_menu != null:
 		_main_menu.hide_menu()
 	if _settings_panel != null and _settings_panel.is_open():
@@ -216,6 +230,18 @@ func _on_menu_play() -> void:
 
 func _on_menu_daily() -> void:
 	_open_hero_select(true)
+
+
+func _on_menu_collection() -> void:
+	if _collection_page != null:
+		_collection_page.open()
+	_release_mouse()
+
+
+func _on_collection_closed() -> void:
+	if _main_menu != null:
+		_main_menu.open()
+	_release_mouse()
 
 
 func _on_menu_settings() -> void:
@@ -425,6 +451,7 @@ func _on_setting_changed(key: String) -> void:
 		_apply_audio_settings()
 	elif key == "graphics":
 		_apply_graphics_preset()
+	Progression.instance.save_settings()
 
 
 func _apply_audio_settings() -> void:
