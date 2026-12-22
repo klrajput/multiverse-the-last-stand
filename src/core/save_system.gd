@@ -44,11 +44,11 @@ static func load_data() -> Dictionary:
 		return default_data()
 	var text: String = file.get_as_text()
 	file.close()
-	var parsed: Variant = JSON.parse_string(text)
-	if not (parsed is Dictionary):
+	var json := JSON.new()
+	if json.parse(text) != OK or not (json.data is Dictionary):
 		_backup_corrupt()
 		return default_data()
-	var loaded: Dictionary = parsed
+	var loaded: Dictionary = json.data
 	var version: int = int(loaded.get("version", 0))
 	if version > CURRENT_VERSION:
 		_backup_corrupt()
@@ -90,10 +90,10 @@ static func delete_save() -> void:
 static func get_file_version() -> int:
 	if not FileAccess.file_exists(save_path):
 		return 0
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(save_path))
-	if parsed is Dictionary:
-		return int((parsed as Dictionary).get("version", 0))
-	return 0
+	var json := JSON.new()
+	if json.parse(FileAccess.get_file_as_string(save_path)) != OK or not (json.data is Dictionary):
+		return 0
+	return int((json.data as Dictionary).get("version", 0))
 
 
 static func _write_direct(absolute_target: String, data: Dictionary) -> bool:
