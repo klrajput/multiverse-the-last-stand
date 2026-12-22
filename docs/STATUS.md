@@ -1,25 +1,27 @@
 # Status
-Tasks: T00-T11 complete. Next: T12 Arena (prompts/TASKS.md).
+Tasks: T00-T12 complete. Next: T13 LAN multiplayer (prompts/TASKS.md).
 
-## Done (T11 Progression)
-- `src/core/save_system.gd`: versioned local save (`user://save.json`, version 1, JSON), atomic temp+rename write, defaults/normalisation, v0->v1 migration, corrupt/future-version backup (.bak) + fallback; configurable path for tests.
-- `src/core/progression.gd`: player XP + 30-level curve, credits, 5 mastery levels/titles per hero, persistent ever-collected upgrades/fusions, daily missions (3 per local day, seeded 50 deterministic pool, progress, one-time rewards, reset on new day), Daily Rift bests, totals, near-miss line, run recording (`record_run`), saved settings apply/capture; all persisted.
-- `data/progression.json`: XP curve, mastery thresholds/titles, run XP/credit/mastery rewards, daily mission pool (7 missions).
-- Survival: counts ultimates, builds run summary (hero, waves, kills, boss, upgrades, fusions, ultimates, time, daily), records rewards on win/loss/boss, persists daily bests via DailyRift -> Progression, shows rewards + "NEXT:" near-miss on results; `get_last_rewards()`.
-- `src/core/daily_rift.gd` now persists bests through Progression (same static API; tests kept).
-- UI: `src/ui/collection_page.gd` (Collection from main menu: player level/credits, hero mastery bars, daily missions, discovered upgrades/fusions, CLOSE); MainMenu profile line + COLLECTION button (keys 1 PLAY, 2 DAILY RIFT, 3 COLLECTION); HeroSelect mastery line; ResultOverlay rewards block; settings now saved in the profile and restored on launch.
-- Tests: new `tests/test_t11.gd` (12); test_ui updated for collection/settings persistence; runner isolates the save (`user://test_save.json`); total 122 passing.
-- Verified persistence across two separate processes on the real save path: write -> reopen -> XP 388 / credits 202 / level 3 / Phantom mastery 2 ADEPT / 3 upgrades / version 1 all intact (`PERSIST_OK=true`; save cleaned after check).
-- Screenshots: artifacts/t11_menu.png, t11_collection.png, t11_hero_select.png, t11_results.png.
+## Done (T12 Arena)
+- data/arena_match.json: 4:00 FFA, 2.5 s respawn + 1.5 s invulnerability, 6 spawn points, 3 bots (Volt/Titan/Phantom), attack ranges and three bot difficulties (easy/normal/hard: reaction, aim error, turn rate, attack delay, ability rate, dodge chance, strafe, distance error, skill).
+- src/input/bot_brain.gd: per-tick InputCommand bot (target pick, aim with error + turn rate, ranged kiting / melee rush / strafe / stuck detour, basic attacks, special, defensive, charged ultimate, dodge); three difficulties + fallback.
+- src/modes/arena.gd (ArenaMode): player + 3 bots free-for-all; spawns, bot thinking, respawn at farthest safe spawn, kill/death attribution from damage events, kill feed, standings (kills desc, deaths asc, slot), countdown, finish -> results (PLAY AGAIN / MAIN MENU, no Daily Rift), restart; `auto_player` option drives the player hero with a bot too (simulations/tests).
+- src/ui/arena_hud.gd: BIG countdown (turns red under 30 s), 4-row scoreboard (hero colour chips, YOU highlighted, KO / D counts), "RESPAWNING IN x.xs" label, 3-line kill feed.
+- FFA combat support: abilities hit other heroes only inside group `arena_fighters` (survival heroes still immune to area abilities); dead targets skipped in ability queries/projectiles; HeroVisual clears its death pose on respawn; screen-crack/slow-mo/camera shake/hitstop only react to the player's own ultimate/hits in the arena.
+- UI/flow: MainMenu ARENA button (keys: 1 PLAY, 2 ARENA, 3 DAILY RIFT); HeroSelect arena mode with BOT DIFFICULTY EASY/NORMAL/HARD and START ARENA; ResultOverlay options (button text, hide Daily Rift/Menu); main `_start_arena`, pause subtitle "ARENA · m:ss LEFT · HARD BOTS", Play Again restarts, Main Menu tears down ArenaMatch, break reminder counts arena time.
+- Tests: new tests/test_arena.gd (10: data/difficulties, BotBrain commands/aim/abilities/ultimate, hero-vs-hero damage + non-arena immunity + dead targets, bot match scoreboard/results/Play Again, respawn + attribution, ranking/tie-break, ArenaHud, hero-select arena mode, main menu->arena->results->menu); total 131 passing.
+- Bot-match closeness (`tools/arena_sim.gd`, 90 s normal, player bot-driven): 7/5/4/4, 6/4/3/3, 7/4/3/2 (all four fighters score, top spread 2-5).
+- Screenshots: artifacts/t12_menu.png, t12_arena_select.png, t12_arena.png, t12_arena_results.png, t12_arena_respawn.png.
 
 ## Verify
 - godot --headless --path . --import
 - godot --headless --path . --script tests/run_tests.gd
-- godot --path . --windowed --resolution 1280x720 (play a run, quit, relaunch: menu/Collection show the same XP, credits, mastery, missions, collection)
+- godot --path . --windowed --resolution 1280x720  (ARENA -> pick hero + difficulty -> START ARENA; Esc pause; finish -> PLAY AGAIN / MAIN MENU)
+- godot --headless --path . --script tools/arena_sim.gd -- --difficulty=normal --duration=90  (bot scoreboard tuning)
 
 ## Known
-- Credits have no spending sink yet (shop is out of 0.1 scope); they accumulate and display.
-- Daily missions progress is credited at run end (not live during a run) and rewards auto-grant; no manual claim button; day rollover uses local calendar date.
-- Mastery levels are XP/title only (no per-hero unlock rewards); weekly hero challenge not included in T11.
-- Save is local JSON only (no cloud/anti-cheat); migration exists for v0->v1; no "erase progress" button in UI (API only); tests use an isolated save path.
-- Balance numbers in data/progression.json are test-driven only, not playtested; in-run Tab collection still shows the current run build only.
+- Local player + 3 bots only; LAN/network play is T13. No matchmaking, teams, pickups or arena-specific upgrades.
+- Arena matches do not grant XP/credits/daily-mission progress yet (Progression only records Survival runs).
+- Bots use a simple heuristic (no navmesh; they strafe/detour around cover); all three share the chosen difficulty; no human playtest tuning yet.
+- Ties break on fewer deaths, then slot order (player is slot 0); fixed 4:00 length, no sudden death.
+- `arena_fighters`-only hero-vs-hero rules and the player-only ultimate feedback are Arena-specific; Survival behaviour is unchanged.
+- Tab collection hint is shown in the arena but has no panel there; mobile arena layout waits for T14.

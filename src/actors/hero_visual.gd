@@ -185,6 +185,9 @@ func _process(delta: float) -> void:
 		if _current_anim != "Death01":
 			_play_one_shot("Death01", 2.5)
 		return
+	if _current_anim == "Death01":
+		_current_anim = ""
+		_override_left = 0.0
 	if _override_left > 0.0:
 		_override_left -= delta
 		if _override_left > 0.0:

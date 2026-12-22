@@ -95,6 +95,8 @@ func _apply_hit(hit: Dictionary) -> void:
 	var target: Node = collider as Node
 	if not target.has_method("get_health"):
 		return
+	if target.has_method("is_dead") and target.is_dead():
+		return
 	CombatSystem.apply_damage(target, _damage, _source, {
 		"knockback": _knockback,
 		"knockback_up": _knockback_up,

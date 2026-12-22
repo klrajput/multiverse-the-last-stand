@@ -113,6 +113,8 @@ func _damage_tick() -> void:
 		var target := collider as Node
 		if target in seen or not target.has_method("get_health"):
 			continue
+		if target.has_method("is_dead") and target.is_dead():
+			continue
 		seen.append(target)
 		CombatSystem.apply_damage(target, _effective_damage(), owner_hero, {
 			"knockback": float(config["knockback"]),

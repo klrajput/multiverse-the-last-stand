@@ -12,10 +12,15 @@ const HEROES_DATA_PATH: String = "res://data/heroes.json"
 const HERO_ORDER: Array[String] = ["volt", "titan", "phantom"]
 const SLOT_LABELS: Dictionary = {"basic": "LMB", "special": "Q", "defensive": "E", "ultimate": "R"}
 const SLOT_ORDER: Array[String] = ["basic", "special", "defensive", "ultimate"]
+const DIFFICULTY_ORDER: Array[String] = ["easy", "normal", "hard"]
+const DIFFICULTY_LABELS: Dictionary = {"easy": "EASY", "normal": "NORMAL", "hard": "HARD"}
+const DIFFICULTY_COLORS: Dictionary = {"easy": Color(0.0980392, 0.941176, 0.847059, 1.0), "normal": Color(1.0, 0.898039, 0.0, 1.0), "hard": Color(1.0, 0.23, 0.36, 1.0)}
 
 var _heroes: Dictionary = {}
 var _selected: String = "volt"
 var _daily: bool = false
+var _mode: String = "survival"
+var _difficulty: String = "normal"
 var _open: bool = false
 var _root: Control
 var _left_panel: PanelContainer
@@ -31,6 +36,9 @@ var _cards: Dictionary = {}
 var _card_stats: Dictionary = {}
 var _start_button: ShardButton
 var _back_button: ShardButton
+var _difficulty_box: VBoxContainer
+var _difficulty_buttons: Dictionary = {}
+var _hint_label: Label
 
 
 func _ready() -> void:
@@ -43,8 +51,9 @@ func _ready() -> void:
 	hide_select()
 
 
-func open(hero_id: String, daily: bool) -> void:
-	_daily = daily
+func open(hero_id: String, daily: bool, mode: String = "survival") -> void:
+	_mode = mode if mode == "arena" else "survival"
+	_daily = daily and _mode == "survival"
 	if HERO_ORDER.has(hero_id):
 		_selected = hero_id
 	refresh()
@@ -66,6 +75,25 @@ func is_open() -> bool:
 
 func get_selected_hero() -> String:
 	return _selected
+
+
+func get_mode() -> String:
+	return _mode
+
+
+func get_difficulty() -> String:
+	return _difficulty
+
+
+func get_difficulty_button(name: String) -> ShardButton:
+	return _difficulty_buttons.get(name) as ShardButton
+
+
+func set_difficulty(name: String) -> void:
+	if not DIFFICULTY_ORDER.has(name):
+		return
+	_difficulty = name
+	_refresh_difficulty()
 
 
 func get_options() -> Array[String]:
@@ -159,12 +187,18 @@ func refresh() -> void:
 	_refresh_stats(hero)
 	_refresh_abilities(hero)
 	_daily_badge.visible = _daily
+	_difficulty_box.visible = _mode == "arena"
 	for hero_id: String in HERO_ORDER:
 		var card: ShardButton = _cards.get(hero_id) as ShardButton
 		if card != null:
 			card.set_selected(hero_id == _selected)
 	_start_button.set_accent(color)
-	_start_button.set_label_text("START RUN" if not _daily else "START DAILY RUN")
+	if _mode == "arena":
+		_start_button.set_label_text("START ARENA")
+	else:
+		_start_button.set_label_text("START RUN" if not _daily else "START DAILY RUN")
+	_hint_label.text = "1 / 2 / 3 · HERO     ENTER · START     ESC · BACK"
+	_refresh_difficulty()
 
 
 func _refresh_stats(hero: Dictionary) -> void:
@@ -185,6 +219,19 @@ func _refresh_stats(hero: Dictionary) -> void:
 		block.add_child(value_label)
 		block.add_child(UiTheme.label(String(entry[0]), 13, UiTheme.DIM))
 		_stats_box.add_child(block)
+
+
+func _refresh_difficulty() -> void:
+	for name: String in DIFFICULTY_ORDER:
+		var button: ShardButton = _difficulty_buttons.get(name) as ShardButton
+		if button != null:
+			button.set_selected(name == _difficulty)
+
+
+func _on_difficulty_pressed(name: String) -> void:
+	if _mode != "arena":
+		return
+	set_difficulty(name)
 
 
 func _refresh_abilities(hero: Dictionary) -> void:
@@ -313,6 +360,31 @@ func _build() -> void:
 		right_column.add_child(card)
 		card.pressed.connect(_on_card_pressed.bind(hero_id))
 		_cards[hero_id] = card
+	_difficulty_box = VBoxContainer.new()
+	_difficulty_box.name = "DifficultyBox"
+	_difficulty_box.add_theme_constant_override("separation", 6)
+	_difficulty_box.visible = false
+	right_column.add_child(_difficulty_box)
+	var difficulty_title := UiTheme.label("BOT DIFFICULTY", 12, UiTheme.FRACTURE, false, 3)
+	difficulty_title.name = "DifficultyTitle"
+	difficulty_title.add_theme_font_override("font", UiTheme.bold_font())
+	_difficulty_box.add_child(difficulty_title)
+	var difficulty_row := HBoxContainer.new()
+	difficulty_row.name = "DifficultyRow"
+	difficulty_row.add_theme_constant_override("separation", 8)
+	_difficulty_box.add_child(difficulty_row)
+	for name: String in DIFFICULTY_ORDER:
+		var button := ShardButton.new()
+		button.name = "Difficulty_" + name
+		button.configure(String(DIFFICULTY_LABELS[name]), "card", DIFFICULTY_COLORS[name] as Color, 15, Vector2(0.0, 42.0))
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		difficulty_row.add_child(button)
+		button.pressed.connect(_on_difficulty_pressed.bind(name))
+		_difficulty_buttons[name] = button
+	var arena_note := UiTheme.label("3 bots · free-for-all · 4:00", 12, UiTheme.DIM)
+	arena_note.name = "ArenaNote"
+	_difficulty_box.add_child(arena_note)
+
 	var spacer := Control.new()
 	spacer.name = "Spacer"
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -329,6 +401,6 @@ func _build() -> void:
 	_back_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right_column.add_child(_back_button)
 	_back_button.pressed.connect(_on_back_pressed)
-	var hint := UiTheme.label("1 / 2 / 3 · SELECT     ENTER · START     ESC · BACK", 13, UiTheme.DIM)
-	hint.name = "Hint"
-	right_column.add_child(hint)
+	_hint_label = UiTheme.label("1 / 2 / 3 · HERO     ENTER · START     ESC · BACK", 13, UiTheme.DIM)
+	_hint_label.name = "Hint"
+	right_column.add_child(_hint_label)

@@ -56,6 +56,8 @@ func _find_targets() -> Array[Node]:
 		if not (collider is Node):
 			continue
 		var node := collider as Node
+		if node.has_method("is_dead") and node.is_dead():
+			continue
 		if node.has_method("get_health") and node is Node3D and not (node in candidates):
 			candidates.append(node)
 	if candidates.is_empty():

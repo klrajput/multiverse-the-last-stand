@@ -28,6 +28,7 @@ var _collection_page: CollectionPage
 var _pause_menu: PauseMenu
 var _break_reminder: BreakReminder
 var _survival: SurvivalMode
+var _arena_mode: ArenaMode
 var _enemies_root: Node3D
 var _stage_hero: Hero
 var _stage_camera: Camera3D
@@ -36,6 +37,7 @@ var _requested_hero: String = ""
 var _state: String = "run"
 var _selected_hero: String = "volt"
 var _daily_selection: bool = false
+var _pending_mode: String = "survival"
 var _paused: bool = false
 var _play_time: float = 0.0
 var _hitstop_end_ms: int = 0
@@ -113,7 +115,16 @@ func _physics_process(delta: float) -> void:
 		if command.pause:
 			_resume_run()
 		return
-	if _survival != null:
+	if _arena_mode != null:
+		if command.pause and _arena_mode.accepts_input():
+			_open_pause()
+			return
+		if not _arena_mode.accepts_input():
+			_camera_rig.apply_look(Vector2.ZERO)
+			_hero.camera_yaw = _camera_rig.yaw
+			_hero.apply_command(InputCommand.new())
+			return
+	elif _survival != null:
 		_survival.handle_ui_command(command)
 		if command.pause and _survival.accepts_input():
 			_open_pause()
@@ -144,6 +155,7 @@ func _build_menus() -> void:
 	_main_menu.name = "MainMenu"
 	add_child(_main_menu)
 	_main_menu.play_requested.connect(_on_menu_play)
+	_main_menu.arena_requested.connect(_on_menu_arena)
 	_main_menu.daily_requested.connect(_on_menu_daily)
 	_main_menu.collection_requested.connect(_on_menu_collection)
 	_main_menu.settings_requested.connect(_on_menu_settings)
@@ -205,6 +217,7 @@ func _show_stage_hero(hero_id: String) -> void:
 func _open_main_menu() -> void:
 	_state = "menu"
 	_paused = false
+	_pending_mode = "survival"
 	_play_time = 0.0
 	_unpause_tree()
 	if _pause_menu != null:
@@ -225,11 +238,15 @@ func _open_main_menu() -> void:
 
 
 func _on_menu_play() -> void:
-	_open_hero_select(false)
+	_open_hero_select(false, "survival")
+
+
+func _on_menu_arena() -> void:
+	_open_hero_select(false, "arena")
 
 
 func _on_menu_daily() -> void:
-	_open_hero_select(true)
+	_open_hero_select(true, "survival")
 
 
 func _on_menu_collection() -> void:
@@ -253,19 +270,55 @@ func _on_menu_quit() -> void:
 		get_tree().quit()
 
 
-func _open_hero_select(daily: bool) -> void:
-	_daily_selection = daily
+func _open_hero_select(daily: bool, mode: String = "survival") -> void:
+	_daily_selection = daily and mode == "survival"
+	_pending_mode = mode if mode == "arena" else "survival"
 	_state = "hero_select"
 	if _main_menu != null:
 		_main_menu.hide_menu()
 	_ensure_stage()
 	if _hero_select != null:
-		_hero_select.open(_selected_hero, daily)
+		_hero_select.open(_selected_hero, _daily_selection, _pending_mode)
 	_release_mouse()
 
 
 func _on_hero_confirmed(hero_id: String) -> void:
-	_start_run(hero_id, _daily_selection)
+	if _pending_mode == "arena":
+		_start_arena(hero_id, _hero_select.get_difficulty() if _hero_select != null else "normal")
+	else:
+		_start_run(hero_id, _daily_selection)
+
+
+func _start_arena(selected_hero: String, difficulty: String) -> void:
+	if _state == "run" and _hero != null and is_instance_valid(_hero):
+		return
+	_state = "run"
+	_paused = false
+	_play_time = 0.0
+	if _main_menu != null:
+		_main_menu.hide_menu()
+	if _hero_select != null:
+		_hero_select.hide_select()
+	if _collection_page != null:
+		_collection_page.hide_page()
+	if _stage_hero != null and is_instance_valid(_stage_hero):
+		_detach(_stage_hero)
+		_stage_hero = null
+	if _stage_camera != null and is_instance_valid(_stage_camera):
+		_detach(_stage_camera)
+		_stage_camera = null
+	_run_options = {"daily": false, "arena": true}
+	_build_hero(selected_hero)
+	_build_camera()
+	_build_hud()
+	_arena_mode = ArenaMode.new()
+	_arena_mode.name = "ArenaMatch"
+	add_child(_arena_mode)
+	_arena_mode.setup(_hero, {"difficulty": difficulty})
+	_arena_mode.menu_requested.connect(_return_to_menu)
+	_apply_run_process_modes()
+	_apply_graphics_preset()
+	_capture_mouse()
 
 
 # ------------------------------- run lifecycle -------------------------------
@@ -281,11 +334,13 @@ func _start_run(selected_hero: String, daily: bool = false) -> void:
 		_main_menu.hide_menu()
 	if _hero_select != null:
 		_hero_select.hide_select()
+	if _collection_page != null:
+		_collection_page.hide_page()
 	if _stage_hero != null and is_instance_valid(_stage_hero):
-		_stage_hero.queue_free()
+		_detach(_stage_hero)
 		_stage_hero = null
 	if _stage_camera != null and is_instance_valid(_stage_camera):
-		_stage_camera.queue_free()
+		_detach(_stage_camera)
 		_stage_camera = null
 	_run_options = {"daily": daily}
 	_build_hero(selected_hero)
@@ -300,6 +355,8 @@ func _start_run(selected_hero: String, daily: bool = false) -> void:
 func _teardown_run() -> void:
 	_unpause_tree()
 	_paused = false
+	_detach(_arena_mode)
+	_arena_mode = null
 	_detach(_survival)
 	_survival = null
 	_detach(_enemies_root)
@@ -331,7 +388,7 @@ func _detach(node: Node) -> void:
 
 
 func _apply_run_process_modes() -> void:
-	for node in [_hero, _camera_rig, _hud, _survival, _enemies_root, _audio, _particle_pool]:
+	for node in [_hero, _camera_rig, _hud, _survival, _arena_mode, _enemies_root, _audio, _particle_pool]:
 		if node != null and is_instance_valid(node):
 			node.process_mode = Node.PROCESS_MODE_PAUSABLE
 
@@ -374,7 +431,12 @@ func _build_survival() -> void:
 
 
 func _pause_subtitle() -> String:
-	if _hero == null or _survival == null:
+	if _hero == null:
+		return ""
+	if _arena_mode != null:
+		var seconds_left: int = int(ceil(_arena_mode.get_time_left()))
+		return "ARENA · %d:%02d LEFT · %s BOTS" % [seconds_left / 60, seconds_left % 60, _arena_mode.get_difficulty_label()]
+	if _survival == null:
 		return ""
 	var parts: Array[String] = [_hero.get_display_name().to_upper()]
 	if _survival.is_daily():
@@ -389,7 +451,12 @@ func _pause_subtitle() -> String:
 func _open_pause() -> void:
 	if _state != "run" or _paused or _hero == null or not is_instance_valid(_hero):
 		return
-	if _survival == null or not _survival.accepts_input():
+	var can_pause: bool = false
+	if _arena_mode != null:
+		can_pause = _arena_mode.accepts_input()
+	elif _survival != null:
+		can_pause = _survival.accepts_input()
+	if not can_pause:
 		return
 	_paused = true
 	get_tree().paused = true
@@ -409,7 +476,9 @@ func _restart_from_pause() -> void:
 	get_tree().paused = false
 	_pause_menu.hide_menu()
 	_play_time = 0.0
-	if _survival != null:
+	if _arena_mode != null:
+		_arena_mode.restart_match()
+	elif _survival != null:
 		_survival.restart()
 
 
@@ -442,7 +511,7 @@ func _on_settings_closed() -> void:
 		_release_mouse()
 	elif _state == "hero_select":
 		if _hero_select != null:
-			_hero_select.open(_selected_hero, _daily_selection)
+			_hero_select.open(_selected_hero, _daily_selection, _pending_mode)
 		_release_mouse()
 
 
@@ -542,9 +611,14 @@ func _process(delta: float) -> void:
 	_apply_time_scale()
 	if _state != "run" and _stage_hero != null and is_instance_valid(_stage_hero) and not _stage_hero.is_dead():
 		_stage_hero.rotation.y += STAGE_ROTATION_SPEED * delta
-	if _state == "run" and not _paused and _survival != null and is_instance_valid(_survival):
-		var phase: String = _survival.get_phase()
-		if phase != "victory" and phase != "defeat":
+	if _state == "run" and not _paused:
+		var active: bool = false
+		if _arena_mode != null and is_instance_valid(_arena_mode):
+			active = _arena_mode.accepts_input()
+		elif _survival != null and is_instance_valid(_survival):
+			var phase: String = _survival.get_phase()
+			active = phase != "victory" and phase != "defeat"
+		if active:
 			_play_time += delta
 			if GameSettings.break_reminder_enabled and _play_time >= GameSettings.break_reminder_minutes * 60.0:
 				if _break_reminder != null and not _break_reminder.is_open():
@@ -586,12 +660,17 @@ func _on_damage_dealt(_target: Node, _amount: float, info: Dictionary) -> void:
 		if not params.is_empty():
 			var burst_position: Vector3 = info.get("position", Vector3.ZERO) + Vector3(0.0, 1.0, 0.0)
 			_particle_pool.burst(burst_position, color, params)
-	if _camera_rig != null:
+	var player_involved: bool = true
+	if _arena_mode != null and _hero != null and is_instance_valid(_hero):
+		player_involved = _target == _hero or info.get("source") == _hero
+	if _camera_rig != null and player_involved:
 		var shake: Dictionary = _feel.get("camera_shake", {})
 		if heavy:
 			_camera_rig.apply_shake(float(shake.get("hit_heavy", 0.55)), float(shake.get("heavy_duration", 0.18)))
 		else:
 			_camera_rig.apply_shake(float(shake.get("hit_light", 0.3)), float(shake.get("hit_duration", 0.12)))
+	if not player_involved:
+		return
 	var hitstop: float = float(info.get("hitstop", 0.0))
 	if hitstop <= 0.0 or DisplayServer.get_name() == "headless":
 		return
@@ -618,6 +697,8 @@ func _on_game_restarted() -> void:
 
 func _on_ability_used(hero: Node, slot: String) -> void:
 	if slot != "ultimate":
+		return
+	if _hero == null or not is_instance_valid(_hero) or hero != _hero:
 		return
 	if _screen_crack != null:
 		var crack_color: Color = Color(0.098, 0.941, 0.847)

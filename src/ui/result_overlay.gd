@@ -31,7 +31,7 @@ func _ready() -> void:
 	hide_result()
 
 
-func show_result(victory: bool, subtitle: String, stats: String = "", rewards: String = "") -> void:
+func show_result(victory: bool, subtitle: String, stats: String = "", rewards: String = "", run_again_text: String = "RUN AGAIN", show_daily: bool = true, show_menu: bool = true) -> void:
 	_title.text = "VICTORY" if victory else "DEFEATED"
 	_title.add_theme_color_override("font_color", VOLT if victory else TITAN)
 	_subtitle.text = subtitle
@@ -40,6 +40,9 @@ func show_result(victory: bool, subtitle: String, stats: String = "", rewards: S
 	_rewards.text = rewards
 	_rewards.visible = rewards != ""
 	_button.set_accent(VOLT if victory else TITAN)
+	_button.set_label_text(run_again_text)
+	_daily_button.visible = show_daily
+	_menu_button.visible = show_menu
 	_root.visible = true
 	_shown = true
 	_button.grab_focus()
@@ -73,6 +76,14 @@ func get_rewards_text() -> String:
 
 func get_run_again_button() -> ShardButton:
 	return _button
+
+
+func is_daily_visible() -> bool:
+	return _daily_button != null and _daily_button.visible
+
+
+func is_menu_visible() -> bool:
+	return _menu_button != null and _menu_button.visible
 
 
 func _on_button_pressed() -> void:

@@ -65,6 +65,8 @@ func _damage_overlaps() -> void:
 		var target := collider as Node
 		if target in _hit_targets or not target.has_method("get_health"):
 			continue
+		if target.has_method("is_dead") and target.is_dead():
+			continue
 		_hit_targets.append(target)
 		CombatSystem.apply_damage(target, float(config["damage"]) * owner_hero.get_fusion_effect("supernova_guard", "damage_multiplier", 1.0), owner_hero, {
 			"knockback": float(config["knockback"]),

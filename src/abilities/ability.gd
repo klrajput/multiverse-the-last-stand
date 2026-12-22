@@ -84,8 +84,13 @@ func _query_targets(center: Vector3, radius: float) -> Array[Node]:
 		if not (collider is Node):
 			continue
 		var node := collider as Node
-		if node is Hero:
+		if node.has_method("is_dead") and node.is_dead():
 			continue
+		if node is Hero:
+			# Survival heroes are never hurt by abilities; in the Arena every fighter is.
+			var both_fighters: bool = owner_hero.is_in_group("arena_fighters") and (node as Hero).is_in_group("arena_fighters")
+			if not both_fighters:
+				continue
 		if node.has_method("get_health") and not (node in targets):
 			targets.append(node)
 	return targets

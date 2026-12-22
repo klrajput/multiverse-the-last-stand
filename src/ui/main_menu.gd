@@ -4,6 +4,7 @@ extends CanvasLayer
 ## Mouse / touch buttons; keys 1 / 2 / 3 also trigger the first three actions.
 
 signal play_requested
+signal arena_requested
 signal daily_requested
 signal collection_requested
 signal settings_requested
@@ -63,9 +64,9 @@ func handle_command(command: InputCommand) -> void:
 	if command.choice == 1:
 		play_requested.emit()
 	elif command.choice == 2:
-		daily_requested.emit()
+		arena_requested.emit()
 	elif command.choice == 3:
-		collection_requested.emit()
+		daily_requested.emit()
 
 
 func _build() -> void:
@@ -85,29 +86,29 @@ func _build() -> void:
 	panel.anchor_bottom = 1.0
 	panel.offset_left = 48.0
 	panel.offset_right = 512.0
-	panel.offset_top = 32.0
-	panel.offset_bottom = -32.0
-	panel.add_theme_stylebox_override("panel", UiTheme.panel_style(UiTheme.FRACTURE, UiTheme.PANEL_BG, 2, 24))
+	panel.offset_top = 20.0
+	panel.offset_bottom = -20.0
+	panel.add_theme_stylebox_override("panel", UiTheme.panel_style(UiTheme.FRACTURE, UiTheme.PANEL_BG, 2, 20))
 	_root.add_child(panel)
 
 	var column := VBoxContainer.new()
 	column.name = "Column"
-	column.add_theme_constant_override("separation", 8)
+	column.add_theme_constant_override("separation", 6)
 	panel.add_child(column)
 
 	var tag := UiTheme.label("NEO EARTH · LAST STAND", 14, UiTheme.FRACTURE, false, 4)
 	tag.name = "Tag"
 	column.add_child(tag)
 
-	var title := UiTheme.label("MULTIVERSE", 50, UiTheme.VOLT, true, 10)
+	var title := UiTheme.label("MULTIVERSE", 46, UiTheme.VOLT, true, 10)
 	title.name = "Title"
 	column.add_child(title)
 
-	var subtitle := UiTheme.label("THE LAST STAND", 27, UiTheme.FRACTURE, true, 8)
+	var subtitle := UiTheme.label("THE LAST STAND", 24, UiTheme.FRACTURE, true, 8)
 	subtitle.name = "Subtitle"
 	column.add_child(subtitle)
 
-	var tagline := UiTheme.label("Three heroes. Five waves. One Void Beast.\nSurvive Neo Earth's last stand.", 15, UiTheme.DIM)
+	var tagline := UiTheme.label("Three heroes. Five waves. One Void Beast.\nSurvive Neo Earth's last stand - or fight 3 bots in the Arena.", 14, UiTheme.DIM)
 	tagline.name = "Tagline"
 	tagline.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(tagline)
@@ -122,20 +123,22 @@ func _build() -> void:
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(spacer)
 
-	_buttons["play"] = _make_button(column, "Play", "PLAY", "primary", UiTheme.VOLT, 26, 54.0)
+	_buttons["play"] = _make_button(column, "Play", "PLAY", "primary", UiTheme.VOLT, 24, 48.0)
 	(_buttons["play"] as ShardButton).pressed.connect(func() -> void: play_requested.emit())
-	_buttons["daily"] = _make_button(column, "Daily", "DAILY RIFT", "secondary", UiTheme.PHANTOM, 20, 46.0)
+	_buttons["arena"] = _make_button(column, "Arena", "ARENA · 4 PLAYER FFA", "secondary", UiTheme.FRACTURE, 19, 44.0)
+	(_buttons["arena"] as ShardButton).pressed.connect(func() -> void: arena_requested.emit())
+	_buttons["daily"] = _make_button(column, "Daily", "DAILY RIFT", "secondary", UiTheme.PHANTOM, 19, 42.0)
 	(_buttons["daily"] as ShardButton).pressed.connect(func() -> void: daily_requested.emit())
-	_buttons["collection"] = _make_button(column, "Collection", "COLLECTION", "secondary", UiTheme.FRACTURE, 20, 46.0)
+	_buttons["collection"] = _make_button(column, "Collection", "COLLECTION", "secondary", UiTheme.FRACTURE, 19, 42.0)
 	(_buttons["collection"] as ShardButton).pressed.connect(func() -> void: collection_requested.emit())
-	_buttons["settings"] = _make_button(column, "Settings", "SETTINGS", "secondary", UiTheme.FRACTURE, 20, 46.0)
+	_buttons["settings"] = _make_button(column, "Settings", "SETTINGS", "secondary", UiTheme.FRACTURE, 19, 42.0)
 	(_buttons["settings"] as ShardButton).pressed.connect(func() -> void: settings_requested.emit())
-	_buttons["quit"] = _make_button(column, "Quit", "QUIT", "ghost", UiTheme.FRACTURE, 17, 40.0)
+	_buttons["quit"] = _make_button(column, "Quit", "QUIT", "ghost", UiTheme.FRACTURE, 16, 34.0)
 	(_buttons["quit"] as ShardButton).pressed.connect(func() -> void: quit_requested.emit())
 	var mobile: bool = OS.has_feature("mobile") or DisplayServer.is_touchscreen_available()
 	(_buttons["quit"] as ShardButton).visible = not mobile
 
-	var hint := UiTheme.label("1 · PLAY   2 · DAILY RIFT   3 · COLLECTION   ENTER · SELECT", 12, UiTheme.DIM)
+	var hint := UiTheme.label("1 · PLAY   2 · ARENA   3 · DAILY RIFT   ENTER · SELECT", 11, UiTheme.DIM)
 	hint.name = "Hint"
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(hint)
