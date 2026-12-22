@@ -13,6 +13,7 @@ func _execute() -> void:
 	if targets.is_empty():
 		return
 	start_cooldown()
+	EventBus.instance.ability_used.emit(owner_hero, slot)
 	var first := targets[0] as Node3D
 	if first != null:
 		owner_hero.face_direction(_flat_direction(owner_hero.global_position, first.global_position))

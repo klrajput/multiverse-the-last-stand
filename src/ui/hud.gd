@@ -203,6 +203,25 @@ func _build() -> void:
 		row.add_child(label)
 		_ability_labels[slot] = label
 
+	var hint := Label.new()
+	hint.name = "SettingsHint"
+	hint.text = "Esc · SETTINGS"
+	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hint.add_theme_color_override("font_color", DIM)
+	hint.add_theme_color_override("font_outline_color", VOID)
+	hint.add_theme_constant_override("outline_size", 5)
+	hint.add_theme_font_size_override("font_size", 14)
+	hint.anchor_left = 1.0
+	hint.anchor_right = 1.0
+	hint.anchor_top = 1.0
+	hint.anchor_bottom = 1.0
+	hint.offset_left = -200.0
+	hint.offset_right = -BAR_MARGIN
+	hint.offset_top = -42.0
+	hint.offset_bottom = -18.0
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	root.add_child(hint)
+
 
 func _make_bar(node_name: String, fill_color: Color, right_anchored: bool) -> ProgressBar:
 	var bar := ProgressBar.new()

@@ -21,6 +21,7 @@ func _execute() -> void:
 	var speed: float = float(config["distance"]) / maxf(duration, 0.001)
 	owner_hero.start_ability_dash(direction, speed, duration, bool(config.get("invulnerable", true)))
 	start_cooldown()
+	EventBus.instance.ability_used.emit(owner_hero, slot)
 	_dashing = true
 	_dash_time_left = duration
 	_hit_targets.clear()

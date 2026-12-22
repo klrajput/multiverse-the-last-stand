@@ -43,17 +43,24 @@ func poll(_delta: float) -> InputCommand:
 	command.jump = Input.is_action_just_pressed("jump")
 	command.dodge = Input.is_action_just_pressed("dodge")
 	command.pause = Input.is_action_just_pressed("pause")
-	if command.pause and not _is_headless():
-		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-		else:
-			_capture_mouse()
 	return command
 
 
-func _capture_mouse() -> void:
+func capture_mouse() -> void:
+	if _is_headless():
+		return
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	_ignore_look_until_ms = Time.get_ticks_msec() + CAPTURE_SETTLE_MS
+
+
+func release_mouse() -> void:
+	if _is_headless():
+		return
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func _capture_mouse() -> void:
+	capture_mouse()
 
 
 func _load_data() -> Dictionary:

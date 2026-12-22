@@ -71,6 +71,10 @@ func get_stats() -> Dictionary:
 	return _stats
 
 
+func get_color() -> Color:
+	return Color.from_string(String(_stats.get("color", "#FFE500")), Color.YELLOW)
+
+
 func get_health() -> Health:
 	return _health
 
@@ -196,6 +200,7 @@ func _physics_process(delta: float) -> void:
 		velocity.y = float(_movement["jump_velocity"])
 		_jump_buffer_left = 0.0
 		_coyote_left = 0.0
+		EventBus.instance.hero_action.emit(self, "jump")
 
 	move_and_slide()
 
@@ -250,6 +255,7 @@ func _start_dodge(wish: Vector3) -> void:
 	_dodge_direction = direction
 	_dodge_time_left = float(_movement["dodge_duration"])
 	_dodge_cooldown_left = float(_movement["dodge_cooldown"])
+	EventBus.instance.hero_action.emit(self, "dodge")
 
 
 func _build_abilities() -> void:

@@ -31,6 +31,7 @@ func _execute() -> void:
 		return
 	owner_hero.spend_ultimate_charge()
 	start_cooldown()
+	EventBus.instance.ability_used.emit(owner_hero, slot)
 	_center = owner_hero.global_position
 	_warning_left = float(config["warning_duration"])
 	_storm_left = 0.0

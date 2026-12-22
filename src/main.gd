@@ -3,18 +3,26 @@ extends Node3D
 
 const ARENA_DATA_PATH: String = "res://data/arena.json"
 const PLAYER_DATA_PATH: String = "res://data/player.json"
+const FEEL_DATA_PATH: String = "res://data/feel.json"
 
+var _feel: Dictionary = {}
 var _hero: Hero
 var _dummy: TrainingDummy
 var _camera_rig: ThirdPersonCamera
 var _hud: Hud
 var _keyboard_provider: KeyboardMouseProvider
 var _touch_provider: TouchProvider
+var _audio: AudioManager
+var _particle_pool: ParticlePool
+var _screen_crack: ScreenCrack
+var _settings_panel: SettingsPanel
 var _hitstop_end_ms: int = 0
+var _slowmo_end_ms: int = 0
 
 
 func _ready() -> void:
 	var arena_data: Dictionary = _load_json(ARENA_DATA_PATH, "arena")
+	_feel = _load_json(FEEL_DATA_PATH, "feel")
 	_build_environment(arena_data)
 	_build_arena(arena_data)
 	_build_hero()
@@ -22,7 +30,9 @@ func _ready() -> void:
 	_build_camera()
 	_build_input()
 	_build_hud()
+	_build_feedback()
 	EventBus.instance.damage_dealt.connect(_on_damage_dealt)
+	EventBus.instance.ability_used.connect(_on_ability_used)
 
 
 func _physics_process(delta: float) -> void:
@@ -34,6 +44,12 @@ func _physics_process(delta: float) -> void:
 	elif _keyboard_provider != null:
 		command = _keyboard_provider.poll(delta)
 	else:
+		return
+	if command.pause and _settings_panel != null:
+		_toggle_settings()
+		return
+	if _settings_panel != null and _settings_panel.is_open():
+		_hero.apply_command(InputCommand.new())
 		return
 	_camera_rig.apply_look(command.look)
 	_hero.camera_yaw = _camera_rig.yaw
@@ -66,21 +82,94 @@ func _build_hud() -> void:
 	_hud.bind(_hero, _dummy, _camera_rig.get_camera())
 
 
+func _build_feedback() -> void:
+	_audio = AudioManager.new()
+	_audio.name = "AudioManager"
+	add_child(_audio)
+	_particle_pool = ParticlePool.new()
+	_particle_pool.name = "Particles"
+	add_child(_particle_pool)
+	_particle_pool.setup(_feel.get("particles", {}))
+	var overlay := CanvasLayer.new()
+	overlay.name = "OverlayLayer"
+	overlay.layer = 20
+	add_child(overlay)
+	_screen_crack = ScreenCrack.new()
+	_screen_crack.name = "ScreenCrack"
+	overlay.add_child(_screen_crack)
+	_settings_panel = SettingsPanel.new()
+	_settings_panel.name = "SettingsPanel"
+	add_child(_settings_panel)
+
+
+func _toggle_settings() -> void:
+	if _settings_panel == null:
+		return
+	_settings_panel.toggle()
+	if _keyboard_provider != null:
+		if _settings_panel.is_open():
+			_keyboard_provider.release_mouse()
+		else:
+			_keyboard_provider.capture_mouse()
+
+
 func _process(_delta: float) -> void:
-	if Engine.time_scale < 1.0 and Time.get_ticks_msec() >= _hitstop_end_ms:
-		Engine.time_scale = 1.0
+	_apply_time_scale()
 
 
 func _exit_tree() -> void:
 	Engine.time_scale = 1.0
 
 
+func _apply_time_scale() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var now: int = Time.get_ticks_msec()
+	var desired: float = 1.0
+	if now < _hitstop_end_ms:
+		desired = minf(desired, float(_feel.get("hitstop_scale", 0.05)))
+	if now < _slowmo_end_ms:
+		desired = minf(desired, float(_feel.get("slowmo_scale", 0.35)))
+	if not is_equal_approx(Engine.time_scale, desired):
+		Engine.time_scale = desired
+
+
 func _on_damage_dealt(_target: Node, _amount: float, info: Dictionary) -> void:
+	var heavy: bool = float(info.get("hitstop", 0.0)) >= float(_feel.get("hitstop_heavy", 0.065))
+	if _particle_pool != null:
+		var source: Variant = info.get("source")
+		var color: Color = Color.from_string(String(_feel.get("particle_default_color", "#FFE500")), Color.YELLOW)
+		if source is Hero:
+			color = (source as Hero).get_color()
+		var particle_config: Dictionary = _feel.get("particles", {})
+		var params: Dictionary = particle_config.get("heavy" if heavy else "light", {})
+		if not params.is_empty():
+			var burst_position: Vector3 = info.get("position", Vector3.ZERO) + Vector3(0.0, 1.0, 0.0)
+			_particle_pool.burst(burst_position, color, params)
+	if _camera_rig != null:
+		var shake: Dictionary = _feel.get("camera_shake", {})
+		if heavy:
+			_camera_rig.apply_shake(float(shake.get("hit_heavy", 0.55)), float(shake.get("heavy_duration", 0.18)))
+		else:
+			_camera_rig.apply_shake(float(shake.get("hit_light", 0.3)), float(shake.get("hit_duration", 0.12)))
 	var hitstop: float = float(info.get("hitstop", 0.0))
 	if hitstop <= 0.0 or DisplayServer.get_name() == "headless":
 		return
-	Engine.time_scale = 0.05
 	_hitstop_end_ms = maxi(_hitstop_end_ms, Time.get_ticks_msec() + int(hitstop * 1000.0))
+	_apply_time_scale()
+
+
+func _on_ability_used(_hero: Node, slot: String) -> void:
+	if slot != "ultimate":
+		return
+	if _screen_crack != null:
+		_screen_crack.trigger()
+	if _camera_rig != null:
+		var shake: Dictionary = _feel.get("camera_shake", {})
+		_camera_rig.apply_shake(float(shake.get("ultimate", 0.9)), float(shake.get("ultimate_duration", 0.45)))
+	if DisplayServer.get_name() != "headless":
+		_slowmo_end_ms = maxi(_slowmo_end_ms, Time.get_ticks_msec() + int(float(_feel.get("slowmo_duration", 0.6)) * 1000.0))
+		_apply_time_scale()
 
 
 func _build_input() -> void:

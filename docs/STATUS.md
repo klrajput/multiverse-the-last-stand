@@ -1,18 +1,16 @@
 # Status
-Tasks: T00-T03 complete. Next: T04 Juice.
+Tasks: T00-T04 complete. Next: T05 Survival.
 
-## Done (T03)
-- data/heroes.json: Volt stats (hp 100, damage 8, speed 8) + four ability configs. Hero HP, speed and abilities now read from it.
-- src/abilities/ability.gd base class: cooldown, 150 ms input buffer, update/execute hooks.
-- arc_bolt.gd (LMB): pooled projectile (src/fx/projectile.gd), 8 dmg, 0.35 s cd, 18 m range, fires along camera aim.
-- chain_lightning.gd (Q, 8 s): nearest target in 9 m, chains to up to 4 targets in 6 m, 6 dmg + 0.8 s stun, jagged LightningFx; no target = no cooldown spent.
-- static_dash.gd (E, 12 s): 6 m / 0.16 s dash with i-frames, zaps targets passed (4 dmg + 0.2 s stun).
-- city_block_storm.gd (R, 45 s + full charge): 9 m ground WarningShape for 0.8 s, then 5 ticks of 12 dmg over 2 s.
-- Ultimate charge in Hero: +2.0 per damage dealt (ultimate ticks excluded), +2.0 per damage taken, 100 max.
-- HUD: ability row (LMB/Q/E/R) showing READY, cooldown seconds or ult charge %, plus ult charge bar.
-- Mouse capture ignores motion for 150 ms to prevent a startup camera jump.
-- Tests: test_abilities.gd (7), updated test_attack.gd; 31 total.
-- Screenshots: artifacts/t03_base.png, t03_chain.png, t03_ultimate_warning.png, t03_ultimate_storm.png.
+## Done (T04)
+- 10 self-made CC0 SFX in assets/audio (tools/gen_sfx.py), logged in ASSETS.md; mapping/volumes in data/audio.json.
+- src/audio/audio_manager.gd: 12-player pool, EventBus-driven, random pitch +-6% per play; hits, abilities, jump/dodge, dummy death/respawn, unique ultimate storm sound.
+- src/fx/particle_pool.gd: 12 pooled CPUParticles3D bursts on every hit in the hero's colour; light/heavy configs in data/feel.json.
+- Camera shake (third_person_camera.gd): light/heavy/ultimate strengths, falloff, offset + roll; GameSettings.camera_shake_scale (0..1) turns it off.
+- src/ui/settings_panel.gd: Esc opens minimal Settings with Camera shake slider (0-100%), mouse release/recapture, player input frozen while open; HUD hint "Esc - SETTINGS".
+- src/ui/screen_crack.gd: procedural glass-crack overlay on ultimate; slow-mo 0.6 s at 0.35 scale (single player, real time, unified with hitstop); ultimate also shakes camera and plays unique sound.
+- Retained: same-frame attack response + 150 ms buffer, dodge i-frames, 0.8 s ultimate warning shape.
+- Tests: tests/test_juice.gd (5), main node checks updated; 36 total.
+- Screenshots: artifacts/t04_base.png, t04_hit.png, t04_ultimate_crack.png, t04_settings.png.
 
 ## Verify
 - godot --headless --path . --import
@@ -20,7 +18,6 @@ Tasks: T00-T03 complete. Next: T04 Juice.
 - godot --path . --windowed --resolution 1280x720   (Play)
 
 ## Known
-- Only one training dummy exists in the scene until T05 enemies; chain lightning chaining is tested with 3 dummies.
-- Warning/storm visuals are simple discs; screen-crack is T08, slow-mo/sounds/particles/shake are T04.
-- Dodge (Shift) has its own 0.9 s cooldown separate from Static Dash (E, 12 s).
-- Titan/Phantom are T07; heroes.json currently has Volt only.
+- Shake setting is in memory only (save is T11); Esc slider is keyboard-only until T10/T14 touch UI.
+- Screen-crack overlay is a procedural placeholder; the art pass is T08.
+- Audio output was not heard in automation; WAVs load and non-zero lengths are tested.

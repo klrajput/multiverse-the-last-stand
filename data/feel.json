@@ -2,10 +2,56 @@
   "attack_buffer": 0.15,
   "hitstop_light": 0.04,
   "hitstop_heavy": 0.065,
+  "hitstop_scale": 0.05,
   "hit_flash_duration": 0.08,
   "hit_flash_color": "#FFFFFF",
   "damage_number_lifetime": 0.6,
   "damage_number_rise": 1.2,
   "damage_number_font_size": 30,
-  "damage_number_color": "#F7F4FF"
+  "damage_number_color": "#F7F4FF",
+  "particle_default_color": "#FFE500",
+  "particles": {
+    "pool_size": 12,
+    "light": {
+      "amount": 14,
+      "lifetime": 0.36,
+      "speed_min": 2.8,
+      "speed_max": 5.5,
+      "spread": 75.0,
+      "gravity": [
+        0.0,
+        -9.0,
+        0.0
+      ],
+      "size": 0.28,
+      "explosiveness": 1.0
+    },
+    "heavy": {
+      "amount": 24,
+      "lifetime": 0.5,
+      "speed_min": 3.5,
+      "speed_max": 7.5,
+      "spread": 85.0,
+      "gravity": [
+        0.0,
+        -10.0,
+        0.0
+      ],
+      "size": 0.36,
+      "explosiveness": 1.0
+    }
+  },
+  "camera_shake": {
+    "max_offset": 0.16,
+    "max_roll_degrees": 0.5,
+    "hit_light": 0.3,
+    "hit_heavy": 0.55,
+    "ultimate": 0.9,
+    "hit_duration": 0.12,
+    "heavy_duration": 0.18,
+    "ultimate_duration": 0.45
+  },
+  "slowmo_scale": 0.35,
+  "slowmo_duration": 0.6,
+  "screen_crack_duration": 0.55
 }

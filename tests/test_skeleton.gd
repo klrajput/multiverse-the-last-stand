@@ -37,7 +37,7 @@ func test_main_scene_builds() -> void:
 	var main: Node = packed.instantiate()
 	_tree().root.add_child(main)
 	await _tree().process_frame
-	for path in ["Arena/Floor", "Arena/Grid", "Arena/Border", "Arena/Obstacles/WallWest", "Arena/Obstacles/BlockA", "Hero", "CameraRig", "CameraRig/Camera3D", "Environment", "TrainingDummy", "Hud", "KeyboardMouseProvider"]:
+	for path in ["Arena/Floor", "Arena/Grid", "Arena/Border", "Arena/Obstacles/WallWest", "Arena/Obstacles/BlockA", "Hero", "CameraRig", "CameraRig/Camera3D", "Environment", "TrainingDummy", "Hud", "AudioManager", "Particles", "OverlayLayer/ScreenCrack", "SettingsPanel", "KeyboardMouseProvider"]:
 		check(main.get_node_or_null(path) != null, "node exists: " + path)
 	var hero := main.get_node_or_null("Hero") as Hero
 	if hero != null:

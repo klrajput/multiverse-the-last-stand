@@ -13,6 +13,7 @@ func _execute() -> void:
 	var direction: Vector3 = owner_hero.get_aim_direction()
 	owner_hero.face_direction(direction)
 	start_cooldown()
+	EventBus.instance.ability_used.emit(owner_hero, slot)
 	var projectile: Projectile = _acquire_projectile()
 	var start: Vector3 = owner_hero.global_position + Vector3(0.0, float(config["spawn_height"]), 0.0) + direction * float(config["spawn_forward"])
 	projectile.launch(owner_hero, start, direction, config)

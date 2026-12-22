@@ -4,6 +4,7 @@ extends Node3D
 ## a physics ray pulls the camera in front of walls. Tuning: data/player.json.
 
 const PLAYER_DATA_PATH: String = "res://data/player.json"
+const FEEL_DATA_PATH: String = "res://data/feel.json"
 
 var yaw: float = 0.0
 var pitch: float = 0.0
@@ -11,13 +12,22 @@ var configured_distance: float = 0.0
 var current_distance: float = 0.0
 
 var _config: Dictionary = {}
+var _shake: Dictionary = {}
 var _camera: Camera3D
 var _target: Node3D
 var _colliding: bool = false
+var _shake_left: float = 0.0
+var _shake_duration: float = 0.0
+var _shake_strength: float = 0.0
+var _shake_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
 func _ready() -> void:
 	_config = _load_config()
+	_shake_rng.randomize()
+	var feel_parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(FEEL_DATA_PATH))
+	if feel_parsed is Dictionary and feel_parsed.get("camera_shake") is Dictionary:
+		_shake = feel_parsed["camera_shake"]
 	configured_distance = float(_config["distance"])
 	current_distance = configured_distance
 	pitch = deg_to_rad(float(_config["start_pitch_degrees"]))
@@ -47,6 +57,18 @@ func apply_look(look: Vector2) -> void:
 
 func is_colliding() -> bool:
 	return _colliding
+
+
+func apply_shake(strength: float, duration: float) -> void:
+	if strength <= 0.0 or duration <= 0.0:
+		return
+	var current_effective: float = 0.0
+	if _shake_left > 0.0:
+		current_effective = _shake_strength * (_shake_left / maxf(_shake_duration, 0.001))
+	if strength >= current_effective:
+		_shake_strength = clampf(strength, 0.0, 1.0)
+		_shake_duration = duration
+		_shake_left = duration
 
 
 func get_camera() -> Camera3D:
@@ -81,8 +103,25 @@ func _physics_process(delta: float) -> void:
 			desired = hit_position + pull_back
 
 	current_distance = global_position.distance_to(desired)
-	_camera.global_position = desired
+	var shake_offset := Vector3.ZERO
+	var shake_roll: float = 0.0
+	if _shake_left > 0.0:
+		_shake_left = maxf(0.0, _shake_left - delta)
+		var falloff: float = _shake_left / maxf(_shake_duration, 0.001)
+		var amplitude: float = _shake_strength * falloff * clampf(GameSettings.camera_shake_scale, 0.0, 1.0)
+		if amplitude > 0.0:
+			var max_offset: float = float(_shake.get("max_offset", 0.16))
+			var max_roll: float = deg_to_rad(float(_shake.get("max_roll_degrees", 0.5)))
+			shake_offset = Vector3(
+				_shake_rng.randf_range(-1.0, 1.0),
+				_shake_rng.randf_range(-1.0, 1.0),
+				_shake_rng.randf_range(-1.0, 1.0)
+			) * (amplitude * max_offset)
+			shake_roll = _shake_rng.randf_range(-1.0, 1.0) * amplitude * max_roll
+	_camera.global_position = desired + shake_offset
 	_camera.look_at(global_position, Vector3.UP)
+	if shake_roll != 0.0:
+		_camera.rotate_object_local(Vector3(0.0, 0.0, 1.0), shake_roll)
 
 
 func _load_config() -> Dictionary:
