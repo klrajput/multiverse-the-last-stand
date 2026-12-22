@@ -42,6 +42,8 @@ var _boss_data: Dictionary = {}
 var _boss: VoidBeast
 var _boss_pending: bool = false
 var _boss_after_draft: bool = false
+var _run_time: float = 0.0
+var _kills: int = 0
 
 
 func setup(hero: Hero, enemy_parent: Node3D, arena_data: Dictionary, waves_override: Dictionary = {}, run_options: Dictionary = {}) -> void:
@@ -148,6 +150,14 @@ func get_enemies_alive() -> int:
 	return _enemies_alive
 
 
+func get_run_time() -> float:
+	return _run_time
+
+
+func get_kills() -> int:
+	return _kills
+
+
 func get_overlay() -> ResultOverlay:
 	return _overlay
 
@@ -239,6 +249,8 @@ func _restart_common() -> void:
 	_boss = null
 	_boss_pending = false
 	_boss_after_draft = false
+	_run_time = 0.0
+	_kills = 0
 	if _draft_ui != null:
 		_draft_ui.hide_all()
 	if _collection_panel != null:
@@ -269,6 +281,8 @@ func _physics_process(delta: float) -> void:
 		if _phase != "defeat" and _phase != "victory":
 			_lose()
 		return
+	if _phase != "victory" and _phase != "defeat":
+		_run_time += delta
 	match _phase:
 		"intermission":
 			_timer -= delta
@@ -442,6 +456,7 @@ func _on_boss_defeated() -> void:
 		return
 	_boss = null
 	_boss_pending = false
+	_kills += 1
 	_clear_boss_adds()
 	_win("Void Beast vanquished")
 
@@ -508,7 +523,7 @@ func _win(subtitle: String = "") -> void:
 	_record_daily(true)
 	EventBus.instance.game_finished.emit(true)
 	var message: String = subtitle if subtitle != "" else "All %d waves cleared" % get_wave_total()
-	_overlay.show_result(true, message)
+	_overlay.show_result(true, message, _run_stats())
 
 
 func _lose() -> void:
@@ -518,7 +533,7 @@ func _lose() -> void:
 	_phase = "defeat"
 	_record_daily(false)
 	EventBus.instance.game_finished.emit(false)
-	_overlay.show_result(false, "The Void Beast claimed you" if boss_fight else "The horde overwhelmed you")
+	_overlay.show_result(false, "The Void Beast claimed you" if boss_fight else "The horde overwhelmed you", _run_stats())
 
 
 func _record_daily(victory: bool) -> void:
@@ -536,7 +551,15 @@ func _on_combatant_died(actor: Node) -> void:
 		_on_boss_defeated()
 		return
 	if actor is Enemy:
+		_kills += 1
 		_enemies_alive = maxi(0, _enemies_alive - 1)
+
+
+func _run_stats() -> String:
+	var seconds: int = int(round(_run_time))
+	var time_text: String = "%02d:%02d" % [seconds / 60, seconds % 60]
+	var wave_text: String = "WAVE %d / %d" % [get_wave_number(), get_wave_total()]
+	return "%s · TIME %s · UPGRADES %d · ENEMIES %d" % [wave_text, time_text, _upgrades.get_owned_ids().size(), _kills]
 
 
 func _clear_enemies() -> void:

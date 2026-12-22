@@ -24,7 +24,8 @@
         "hitstop": 0.035,
         "color": "#FFE500",
         "extra_spread_degrees": 10.0,
-        "anim": "Pistol_Shoot"
+        "anim": "Pistol_Shoot",
+        "desc": "Rapid electric bolt"
       },
       "special": {
         "type": "chain_lightning",
@@ -40,7 +41,8 @@
         "knockback_up": 0.5,
         "hitstop": 0.05,
         "color": "#19F0D8",
-        "anim": "Spell_Simple_Shoot"
+        "anim": "Spell_Simple_Shoot",
+        "desc": "Chains to 3 targets and stuns"
       },
       "defensive": {
         "type": "static_dash",
@@ -56,7 +58,8 @@
         "knockback_up": 0.5,
         "stun": 0.2,
         "hitstop": 0.03,
-        "anim": "Roll"
+        "anim": "Roll",
+        "desc": "Invulnerable dash"
       },
       "ultimate": {
         "type": "city_block_storm",
@@ -77,9 +80,12 @@
         "hitstop": 0.05,
         "warning_color": "#FFE500",
         "storm_color": "#19F0D8",
-        "anim": "Spell_Simple_Enter"
+        "anim": "Spell_Simple_Enter",
+        "desc": "Huge storm zone after a warning"
       }
-    }
+    },
+    "role": "HYPERACTIVE COURIER",
+    "tagline": "Fast, ranged and loud. Chain lightning through packs, then blink out with a static dash."
   },
   "titan": {
     "id": "titan",
@@ -109,7 +115,8 @@
         "finisher_stun": 0.35,
         "hitstop": 0.045,
         "finisher_hitstop": 0.065,
-        "anim": "Punch_Jab"
+        "anim": "Punch_Jab",
+        "desc": "Three-hit combo: 12 / 12 / 18"
       },
       "special": {
         "type": "ground_slam",
@@ -125,7 +132,8 @@
         "hitstop": 0.065,
         "color": "#FF6B1A",
         "show_duration": 0.25,
-        "anim": "Punch_Cross"
+        "anim": "Punch_Cross",
+        "desc": "AoE slam that stuns"
       },
       "defensive": {
         "type": "plated_guard",
@@ -135,7 +143,8 @@
         "duration": 3.0,
         "shield": 40.0,
         "damage_scale": 0.5,
-        "anim": "Punch_Enter"
+        "anim": "Punch_Enter",
+        "desc": "Shield and halved damage taken"
       },
       "ultimate": {
         "type": "unstoppable_charge",
@@ -156,9 +165,12 @@
         "hitstop": 0.065,
         "invulnerable": true,
         "warning_color": "#FF6B1A",
-        "anim": "Sprint"
+        "anim": "Sprint",
+        "desc": "Telegraphed 14 m unstoppable charge"
       }
-    }
+    },
+    "role": "WALKING DEMOLITION SITE",
+    "tagline": "Huge health, slow steps. Three-hit combos, ground slams and a charge that flattens crowds."
   },
   "phantom": {
     "id": "phantom",
@@ -182,7 +194,8 @@
         "knockback_up": 0.5,
         "stun": 0.05,
         "hitstop": 0.03,
-        "anim": "Sword_Attack"
+        "anim": "Sword_Attack",
+        "desc": "Two quick cuts"
       },
       "special": {
         "type": "blink_behind",
@@ -199,7 +212,8 @@
         "stun": 0.4,
         "hitstop": 0.05,
         "color": "#FF2E88",
-        "anim": "Sword_Attack"
+        "anim": "Sword_Attack",
+        "desc": "Teleport behind the nearest target"
       },
       "defensive": {
         "type": "decoy",
@@ -214,7 +228,8 @@
         "decoy_alpha": 0.55,
         "invulnerable": 0.35,
         "spawn_forward": 0.8,
-        "anim": "Punch_Enter"
+        "anim": "Punch_Enter",
+        "desc": "Decoy taunts enemies"
       },
       "ultimate": {
         "type": "shadow_dimension",
@@ -237,8 +252,11 @@
         "invulnerable": true,
         "warning_color": "#FF2E88",
         "dimension_color": "#6B2BFF",
-        "anim": "Spell_Simple_Enter"
+        "anim": "Spell_Simple_Enter",
+        "desc": "Invulnerable, faster, damaging aura"
       }
-    }
+    },
+    "role": "GLITCHING THIEF",
+    "tagline": "Glass cannon. Blink behind targets, leave a decoy and dissolve into a damaging shadow."
   }
 }

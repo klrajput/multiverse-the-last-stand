@@ -32,6 +32,10 @@ var _ability_labels: Dictionary = {}
 var _numbers: Array[Dictionary] = []
 var _boss: Node
 var _boss_bar: BossBar
+var _pause_button: ShardButton
+
+
+signal pause_requested
 
 
 func _ready() -> void:
@@ -314,8 +318,8 @@ func _build() -> void:
 		_ability_labels[slot] = label
 
 	var hint := Label.new()
-	hint.name = "SettingsHint"
-	hint.text = "Tab · COLLECTION    Esc · SETTINGS"
+	hint.name = "PauseHint"
+	hint.text = "Tab · COLLECTION    Esc · PAUSE"
 	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hint.add_theme_color_override("font_color", DIM)
 	hint.add_theme_color_override("font_outline_color", VOID)
@@ -335,6 +339,19 @@ func _build() -> void:
 	_boss_bar = BossBar.new()
 	_boss_bar.name = "BossBar"
 	root.add_child(_boss_bar)
+
+	_pause_button = ShardButton.new()
+	_pause_button.name = "PauseButton"
+	_pause_button.configure("PAUSE", "ghost", FRACTURE, 15, Vector2(112.0, 38.0))
+	_pause_button.anchor_left = 1.0
+	_pause_button.anchor_right = 1.0
+	_pause_button.offset_left = -136.0
+	_pause_button.offset_right = -24.0
+	_pause_button.offset_top = 78.0
+	_pause_button.offset_bottom = 116.0
+	_pause_button.tooltip_text = "Pause (Esc)"
+	root.add_child(_pause_button)
+	_pause_button.pressed.connect(func() -> void: pause_requested.emit())
 
 
 func _make_bar(node_name: String, fill_color: Color, right_anchored: bool) -> ProgressBar:

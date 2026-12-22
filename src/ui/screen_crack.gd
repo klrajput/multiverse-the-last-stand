@@ -50,6 +50,12 @@ func is_active() -> bool:
 	return _active
 
 
+func cancel() -> void:
+	_active = false
+	visible = false
+	set_process(false)
+
+
 func _process(delta: float) -> void:
 	_age += delta
 	if _age >= _duration:

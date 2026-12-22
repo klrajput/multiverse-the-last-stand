@@ -1,0 +1,8 @@
+{
+  "master_volume": 0.8,
+  "look_sensitivity": 1.0,
+  "camera_shake_scale": 1.0,
+  "graphics_preset": "high",
+  "break_reminder_enabled": true,
+  "break_reminder_minutes": 60.0
+}

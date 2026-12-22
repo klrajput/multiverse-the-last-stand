@@ -1,22 +1,27 @@
 # Status
-Tasks: T00-T09 complete. Next: T10 UI (prompts/TASKS.md).
+Tasks: T00-T10 complete. Next: T11 Progression (prompts/TASKS.md).
 
-## Done (T09 Void Beast)
-- data/boss.json: Void Beast (750 HP), 4 phase thresholds [1, .75, .5, .25], phase colours/names, cycles per phase, and 3 telegraphed attacks: ground_strikes (sequence of circles under/around the hero), summon (warning spots -> shards/spitters, capped adds), energy_zones (telegraphed lingering circles that tick while the hero stands in them); enraged variants (more, faster, shorter warnings, quicker recovery).
-- src/actors/void_beast.gd (extends Enemy): stalk/strafe hover, phase switching on HP (events on EventBus), scheduled hazards that only damage on resolve, hazard/body-blocker safe points, ignores decoys, immune to stun/knockback, clears all hazards on death; dark void design with phase-coloured horns, eyes, maw, core, claws, ribs, rune ring + shards (toon + outlines).
-- Survival: upgrade draft after each of waves 1-5, then boss intro ("THE VOID BEAST AWAKENS"), boss fight, summoned adds, boss death clears adds/hazards and wins ("Void Beast vanquished"); defeat in the boss phase uses "The Void Beast claimed you"; restart/daily flows reset the boss; input accepted during the boss phase.
-- src/ui/boss_bar.gd: top-centre boss health bar (Bungee name, phase/attack/ENRAGED label, phase tick markers, enrage glow, phase flash); HUD shows/hides it via new EventBus boss_spawned/boss_phase_changed/boss_defeated signals, wave label switches to FINAL BOSS, hostile label shows boss phase/attack name.
-- WarningShape.set_active_look() so live energy zones read brighter than their telegraph; EventBus signals; ResultOverlay.get_subtitle_text(); minor boss bar layout fix.
-- Tests: new tests/test_boss.gd (10); updated test_survival/test_upgrades win loops for the boss; total 96 passing.
-- Screenshots: artifacts/t09_boss_strikes.png, t09_boss_summon.png, t09_boss_zones.png, t09_boss_enraged.png.
+## Done (T10 UI)
+- Flow in `src/main.gd`: windowed launch -> MainMenu -> HeroSelect -> run -> results (Run Again / Daily Rift / Main Menu); headless and `--hero=<id>` still jump straight into a run. HeroPicker removed.
+- `src/ui/main_menu.gd`: MULTIVERSE / THE LAST STAND over the rotating stage hero; PLAY (primary), DAILY RIFT, SETTINGS, QUIT (hidden on mobile); keys 1/2/3; Bungee + Chakra Petch, slanted shard buttons.
+- `src/ui/hero_select.gd`: rotating 3D hero on the arena stage (rebuilt per hero), hero file (role, HP/DMG/SPEED, tagline, 4 abilities with hotkey + description from data/heroes.json), three hero cards, START RUN / BACK, daily badge; keys 1/2/3 select, Enter start, Esc back.
+- `src/ui/shard_button.gd` + `src/ui/ui_theme.gd` helpers: parallelogram buttons (primary/secondary/ghost/card, selected, hover/focus/pressed, drop shadow) and shard panels from one code-built Theme.
+- `src/ui/pause_menu.gd`: RESUME, SETTINGS, RESTART RUN, MAIN MENU; Esc resumes; tree is paused (process_mode split: game nodes PAUSABLE, menus/settings/reminder ALWAYS); HUD PAUSE button + "Esc · PAUSE" hint.
+- `src/ui/settings_panel.gd` + `data/settings.json` + `src/core/game_settings.gd`: master volume (Master bus), look sensitivity (scales mouse look in main), camera shake (existing slider), graphics preset LOW/MEDIUM/HIGH (3D scale 70/85/100% + shadows), break reminder toggle; values apply immediately; old node paths kept.
+- `src/ui/break_reminder.gd`: TAKE A BREAK? after 60 min of active run time (configurable, switchable off), pauses the run; KEEP PLAYING or MAIN MENU; timer resets after dismissal.
+- `src/ui/result_overlay.gd` + Survival run stats: VICTORY/DEFEATED, subtitle, "WAVE x/5 · TIME mm:ss · UPGRADES n · ENEMIES n", large RUN AGAIN (88 px, focused), DAILY RIFT, MAIN MENU.
+- InputCommand.confirm (ui_accept) in input/; tests: new tests/test_ui.gd (17); updated test_heroes/test_juice; total 109 passing.
+- Screenshots: artifacts/t10_menu.png, t10_hero_select_volt|titan.png, t10_run_hud.png, t10_pause.png, t10_settings.png, t10_break_reminder.png, t10_results_victory|defeat.png, t10_menu_after_run.png, t10_*_2400.png.
 
 ## Verify
 - godot --headless --path . --import
 - godot --headless --path . --script tests/run_tests.gd
-- godot --path . --windowed --resolution 1280x720   (play 5 waves + drafts, or `-- --hero=titan`)
+- godot --path . --windowed --resolution 1280x720   (menu -> Play -> hero -> Start; Esc pause; results)
 
 ## Known
-- Boss reuses existing combat feedback/audio (no bespoke boss music, roar or attack stings); intro is a 1.4 s delay + phase text, not a cutscene.
-- Boss is intentionally immune to stun/knockback and ignores Phantom's decoy (phases always play out); no per-attack damage scaling with player upgrades.
-- Boss HP/attack timings are data-tuned but only test-driven, not playtested with players; summons reuse existing enemy AI.
-- Windowed previews used `--rendering-driver opengl3` (Metal windowed still hangs here); screenshots staged via a temporary preview script.
+- Settings live in memory only and reset on restart (versioned save arrives in T11); no key rebinding.
+- Graphics presets only change 3D resolution scale + sun shadows on the mobile renderer; no MSAA/texture tiers.
+- Menus/pause/settings use normal Godot Buttons so touch taps work, but there is no dedicated touch menu layout (T14); HUD PAUSE button is the mobile pause entry.
+- Only main flow + stats in tests; XP/credits/collection persistence and hero-specific daily bests wait for T11.
+- 2400x1080 verified through a 2104x1080 window capture (macOS clamps the window); layout anchors/expand correctly.
+- Known T08/T09 gaps unchanged (generic boss audio, primitive boss/enemy rigs).

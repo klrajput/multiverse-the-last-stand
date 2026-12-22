@@ -249,37 +249,6 @@ func test_phantom_shadow_dimension() -> void:
 	await _free()
 
 
-func test_hero_picker() -> void:
-	var picker := HeroPicker.new()
-	_tree().root.add_child(picker)
-	await _tree().process_frame
-	check_eq(picker.get_options(), ["volt", "titan", "phantom"] as Array[String], "picker offers all three heroes")
-	check(not picker.is_open(), "picker starts closed")
-	var picked: Array[String] = []
-	var on_pick := func(id: String) -> void:
-		picked.append(id)
-	picker.hero_selected.connect(on_pick)
-	picker.open()
-	check(picker.is_open(), "picker opens")
-	var card1 := picker.find_child("Card1", true, false) as Button
-	var card3 := picker.find_child("Card3", true, false) as Button
-	check(card1 != null and card3 != null, "three hero cards exist")
-	check(card1 != null and card1.text.contains("VOLT"), "Volt card labelled")
-	check(card3 != null and card3.text.contains("PHANTOM"), "Phantom card labelled")
-	if card1 != null and card3 != null:
-		check(card1.text.contains("Arc Bolt") and card3.text.contains("Twin Blades"), "cards list abilities")
-	picker.handle_command(_choice_command(2))
-	check_eq(picked, ["titan"] as Array[String], "key 2 picks Titan")
-	check(not picker.is_open(), "picker closes after a pick")
-	picker.open()
-	if card3 != null:
-		card3.pressed.emit()
-	check_eq(picked, ["titan", "phantom"] as Array[String], "clicking a card picks Phantom")
-	picker.hero_selected.disconnect(on_pick)
-	picker.queue_free()
-	await _tree().process_frame
-
-
 func test_hud_names_for_each_hero() -> void:
 	var expected: Dictionary = {
 		"titan": ["TITAN", "THREE-HIT COMBO", "GROUND SLAM", "PLATED GUARD", "UNSTOPPABLE CHARGE"],
@@ -327,10 +296,13 @@ func test_main_headless_autopicks_volt() -> void:
 	_tree().root.add_child(main)
 	await _tree().process_frame
 	var hero := main.get_node_or_null("Hero") as Hero
-	check(hero != null, "main starts a hero without a picker in headless tests")
+	check(hero != null, "main starts a hero without a menu in headless tests")
 	if hero != null:
 		check_eq(hero.hero_id, "volt", "headless default hero is Volt")
-	check(main.get_node_or_null("HeroPicker") == null, "no picker overlay in headless")
+	check(main.get_node_or_null("HeroPicker") == null, "no old picker overlay in headless")
+	var hero_select := main.get_node_or_null("HeroSelect") as HeroSelect
+	check(hero_select == null or not hero_select.is_open(), "hero select overlay is closed when a headless run starts")
+	check(main.get_node_or_null("StageHero") == null, "no stage hero while running")
 	main.queue_free()
 	await _tree().process_frame
 

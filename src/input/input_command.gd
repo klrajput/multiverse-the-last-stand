@@ -14,6 +14,7 @@ var dodge: bool = false
 var pause: bool = false
 var collection: bool = false
 var choice: int = 0
+var confirm: bool = false
 
 
 func clear_actions() -> void:
@@ -26,3 +27,4 @@ func clear_actions() -> void:
 	pause = false
 	collection = false
 	choice = 0
+	confirm = false

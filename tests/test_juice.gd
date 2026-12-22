@@ -158,13 +158,37 @@ func test_main_scene_hit_feedback_and_settings() -> void:
 	await _tree().physics_frame
 	Input.action_release("pause")
 	await _tree().process_frame
-	check(panel.is_open(), "Esc opens the settings panel")
+	var pause_menu := main.get_node_or_null("PauseMenu") as PauseMenu
+	check(pause_menu != null and pause_menu.is_open(), "Esc opens the pause menu")
 	var frozen_position: Vector3 = hero.global_position
 	Input.action_press("move_forward")
 	for _i in 10:
 		await _tree().physics_frame
 	Input.action_release("move_forward")
-	check(hero.global_position.distance_to(frozen_position) < 0.05, "player input is frozen while settings are open")
+	check(hero.global_position.distance_to(frozen_position) < 0.05, "player input is frozen while paused")
+	if pause_menu != null:
+		pause_menu.get_button("settings").pressed.emit()
+		await _tree().process_frame
+		check(panel.is_open(), "settings open from the pause menu")
+		Input.action_press("move_forward")
+		for _i in 8:
+			await _tree().physics_frame
+		Input.action_release("move_forward")
+		check(hero.global_position.distance_to(frozen_position) < 0.05, "player input stays frozen inside settings")
+		Input.action_press("pause")
+		await _tree().physics_frame
+		await _tree().physics_frame
+		Input.action_release("pause")
+		await _tree().process_frame
+		check(not panel.is_open(), "Esc closes settings")
+		check(pause_menu.is_open(), "closing settings returns to the pause menu")
+		Input.action_press("pause")
+		await _tree().physics_frame
+		await _tree().physics_frame
+		Input.action_release("pause")
+		await _tree().process_frame
+		check(not pause_menu.is_open(), "Esc resumes from the pause menu")
+		check(not _tree().paused, "resuming unpauses the scene tree")
 
 	EventBus.instance.ability_used.emit(hero, "ultimate")
 	await _tree().process_frame
@@ -174,13 +198,6 @@ func test_main_scene_hit_feedback_and_settings() -> void:
 	while crack.is_active() and Time.get_ticks_msec() < crack_deadline:
 		await _tree().process_frame
 	check(not crack.is_active(), "screen crack fades out")
-
-	Input.action_press("pause")
-	await _tree().physics_frame
-	await _tree().physics_frame
-	Input.action_release("pause")
-	await _tree().process_frame
-	check(not panel.is_open(), "Esc closes the settings panel")
 
 	main.queue_free()
 	dummy.queue_free()

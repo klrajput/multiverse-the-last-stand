@@ -44,6 +44,7 @@ func poll(_delta: float) -> InputCommand:
 	command.dodge = Input.is_action_just_pressed("dodge")
 	command.pause = Input.is_action_just_pressed("pause")
 	command.collection = Input.is_action_just_pressed("collection")
+	command.confirm = Input.is_action_just_pressed("ui_accept")
 	if Input.is_action_just_pressed("choice_1"):
 		command.choice = 1
 	elif Input.is_action_just_pressed("choice_2"):
