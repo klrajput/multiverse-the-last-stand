@@ -1,29 +1,27 @@
 # Status
-Tasks: T00-T13 complete. Next: T14 Android (prompts/TASKS.md). Gate G3 (two devices finish a match) still needs a manual run on two physical devices; the two-instance local ENet check passes.
+Tasks: T00-T14 complete. Next: T15 Release (prompts/TASKS.md). Open device gates: G3 two-device LAN and T14 "APK runs at 30+ FPS on weakest phone" (no phone/emulator attached here; APK build + local checks pass).
 
-## Done (T13 LAN multiplayer)
-- src/net/lan_roster.gd: lobby rules (4 slots, host slot 0 + 3 clients, hero choice, ready flags, difficulty, join/leave); empty or left slots become bots in the match config.
-- src/net/lan_session.gd: ENet host/join by IP + UDP port (default 7777); lobby RPCs, client input (unreliable ordered), 20 Hz snapshots (unreliable ordered), reliable events/final snapshot, restart request+broadcast, peer_left/host_left, LAN IP helper.
-- src/net/lan_protocol.gd: InputCommand encode/decode, per-player display names (YOU / HOST / Pn / BOT Pn · HERO), compact snapshot wire format under the ENet MTU, client reconciliation (ignore <0.35 m, blend, snap >2.5 m), standings/results from host snapshots.
-- Host-authoritative Arena: host keeps running ArenaMode (damage, kills, respawns, timer, results); remote fighters are driven by networked InputCommands; clients never simulate damage (CombatSystem.local_authority=false) or bots.
-- src/net/lan_arena_client.gd: local hero movement/own-ability prediction + reconciliation; other fighters are Hero replicas interpolated from snapshots; HP/alive/respawn/timer/scores from host; replicated damage/ability/action events drive local VFX, audio, HUD numbers; ArenaHud + results overlay built from snapshots; PLAY AGAIN requests a host restart.
-- Disconnect handling: client drop mid-match -> host swaps that fighter to a "BOT Pn · HERO" without stopping the match; lobby drop frees the slot; host drop -> clients return to Main Menu with "Host disconnected — the LAN match ended."; full lobby / match in progress rejects joins.
-- UI: MainMenu LAN ARENA button + notice line; src/ui/lan_lobby_ui.gd: host/join screen (IP, port, LAN IP hint), live 4-slot lobby (YOU/HOST/Pn/BOT rows, READY/NOT READY/BOT FILL), hero pick, host bot difficulty, client READY toggle, host START MATCH, LEAVE/BACK.
-- CLI flags: --lan-host[=port], --lan-join=<ip>[:port], --lan-auto, --lan-hero=<id>, --lan-difficulty=<d>, --lan-duration=<s>, --lan-selftest; existing --hero/--daily/headless survival paths unchanged.
-- Tests: tests/test_lan.gd (7: roster/bot fill, protocol wire + names + reconciliation + results, client no authority, host remote input/snapshot/damage/bot takeover/restart, client prediction/interpolation/death/events/results, lobby UI, main host LAN match + pause + menu return); total 138 passing.
-- Two-process ENet smoke: tools/lan_selftest.sh -> LAN_SELFTEST PASS (host + client report matching kills/ranks; client predicted P2 position 19.55,0,19.55 equals host's remote P2 position after a forward walk).
-- Screenshots: artifacts/t13_menu.png, t13_lobby_host.png, t13_lobby_client.png, t13_host_match.png, t13_client_match.png, t13_host_results.png, t13_client_results.png.
+## Done (T14 Android)
+- export_presets.cfg: "Android Debug" preset — package com.multiverse.laststand, arm64-v8a, prebuilt (non-gradle) template, landscape/immersive, adaptive icons, INTERNET permission for LAN Arena, output build/android/multiverse-debug.apk; excludes artifacts/tools/tests/docs/prompts/build; no keystore or password values in the repo.
+- docs/ANDROID_SETUP.md: step-by-step JDK 17/21 + Android SDK (platform-tools, build-tools, platforms/android-36, cmdline-tools/latest) + export templates 4.8.stable + editor SDK/JDK paths + adb/install + keystore safety + on-phone checks + perf tuning + troubleshooting; tools/export_android.sh helper; .gitignore adds *.jks/*.p12 (build/, *.keystore already ignored).
+- Built here: Android debug export template installed outside the repo (Godot user export_templates/4.8.stable), `tools/export_android.sh` exits 0 -> build/android/multiverse-debug.apk (~28 MB, git-ignored); apksigner verify OK (Godot's automatic debug cert; keystore only in Godot user data); aapt: package/version 0.1.0/label/minSdk 24/targetSdk 36/arm64-v8a/launcher activity (landscape)/INTERNET/debuggable/adaptive icons. Not launched on a phone.
+- project.godot: config/icon, handheld landscape orientation, ETC2/ASTC texture import enabled (Godot refuses Android export without it); self-made icons assets/icon.png, icon_192.png, icon_adaptive_{fg,bg}_432.png logged in ASSETS.md.
+- Touch layout + aim assist: data/input.json larger non-overlapping buttons (ATK/Q/E/R/JUMP/DODGE, radii 40-62), stick radius 84 + idle position, aim_assist tuning; src/input/aim_assist.gd (nearest target in 38° cone, 16 m range, 240°/s turn, flat aiming); main applies assist only for touch input (survival "enemies" group; arena/LAN other fighters; dead skipped); works for LAN host and client (assisted yaw is sent to the host); TouchProvider only active during live runs (hidden/ignored in menus, pause, settings, break reminder, results; stale presses cleared); HUD touch mode hides keyboard ability bar/hints; `--touch` forces touch UI on desktop for previews/tests.
+- Graphics presets: data/graphics.json low/medium/high (3D render scale 0.7/0.85/1.0, shadows, particle density 0.5/0.75/1.0, FPS cap 30/60/0, glow), mobile default medium; main applies render scale, sun shadows, Engine.max_fps and ParticlePool density; desktop default stays high.
+- FPS counter: Hud top-right "NN FPS" (updates 4×/s, turns orange under 27 FPS) in survival, arena and LAN matches.
+- Tests: tests/test_t14.gd (8: touch layout geometry/non-overlap, provider active gating/reset, aim assist math, main survival aim assist + FPS + gating, arena aim assist, graphics presets + particle density, FPS HUD + touch mode, export preset/icons/docs/keystore hygiene); total 146 passing.
+- Screenshots: artifacts/t14_touch_survival.png, artifacts/t14_touch_arena.png.
 
 ## Verify
 - godot --headless --path . --import
 - godot --headless --path . --script tests/run_tests.gd
-- GODOT=<godot> tools/lan_selftest.sh
-- Two-instance local: godot --path . --windowed -- --lan-host=7777   and   godot --path . --windowed -- --lan-join=127.0.0.1:7777  (host: START MATCH; client: pick hero + READY). Auto: add --lan-auto to both.
-- Two devices: same Wi-Fi, host shows its LAN IP in the lobby, client enters it, allow UDP 7777 through the host firewall.
+- GODOT=<godot> tools/export_android.sh (needs templates + SDK + JDK per docs/ANDROID_SETUP.md; APK in build/android/)
+- Desktop touch preview: godot --path . --windowed -- --touch --hero=titan
+- Phone: adb install -r build/android/multiverse-debug.apk; check touch controls, aim assist, FPS counter, SETTINGS -> LOW on weak phones; LAN Arena across two phones (UDP 7777).
 
 ## Known
-- Local two-instance ENet is verified; two physical devices (Gate G3) and Wi-Fi firewall/router behaviour were not tested here.
-- LAN only (no internet matchmaking/NAT traversal); host-authoritative so the host can cheat; no reconnect/resume — a dropped client's slot is a bot and cannot be reclaimed; no LAN Survival/co-op, Arena only.
-- Client pause/settings are local-only (the host keeps simulating); break reminder counts LAN match time.
-- Remote ability telegraphs/projectiles/decoys are not replicated; damage events, kills, HP, respawns, timer, scoreboard and results are. Client ability/ultimate cooldowns and ult charge are predicted locally; input/snapshots are unreliable (a lost attack press can be missed); snapshots are 20 Hz compact.
-- LAN matches grant no XP/credits/missions; bots are the T12 host-side heuristic; up to 3 clients; duplicate hero picks allowed; bot takeover keeps the fighter's existing KOs/deaths.
+- No Android device/emulator attached: APK is built + statically validated only; on-device 30+ FPS and touch feel are unverified (gate open).
+- Godot requires platforms/android-36 exactly (36.1-only SDK fails), cmdline-tools/latest, export templates 4.8.stable and ETC2/ASTC enabled; all documented.
+- Aim assist is always on for touch (no UI toggle), only horizontal angle/range (no line-of-sight check), and intentionally off for keyboard/mouse/bots; LAN clients assist only against other fighters.
+- Touch layout is fixed to the 1280×720 reference with no safe-area/notch insets, custom remapping or haptics; touch buttons show action labels (Q/E/R/ATK/JUMP/DODGE) without cooldown numbers (cooldown state is not shown on touch).
+- FPS counter is a number only (no frame-time graph); release APK/signing and Windows export are T15.

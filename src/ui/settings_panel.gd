@@ -230,7 +230,7 @@ func _build() -> void:
 		_graphics_option.add_item(preset_name.to_upper())
 	graphics_row.add_child(_graphics_option)
 	_graphics_option.item_selected.connect(_on_graphics_selected)
-	graphics_row.add_child(UiTheme.label("shadows / 3D resolution", 13, DIM))
+	graphics_row.add_child(UiTheme.label("shadows / 3D resolution / particles / FPS cap", 13, DIM))
 
 	# Break reminder.
 	var break_row := HBoxContainer.new()

@@ -6,6 +6,7 @@ extends Node3D
 var _config: Dictionary = {}
 var _particles: Array[CPUParticles3D] = []
 var _next: int = 0
+var density_scale: float = 1.0
 
 
 func setup(config: Dictionary) -> void:
@@ -46,7 +47,7 @@ func burst(position: Vector3, color: Color, params: Dictionary) -> CPUParticles3
 		chosen = _particles[_next]
 		_next = (_next + 1) % _particles.size()
 	chosen.global_position = position
-	chosen.amount = int(params.get("amount", 12))
+	chosen.amount = maxi(1, int(round(float(params.get("amount", 12)) * density_scale)))
 	chosen.lifetime = float(params.get("lifetime", 0.32))
 	chosen.explosiveness = float(params.get("explosiveness", 1.0))
 	chosen.randomness = 1.0
@@ -62,6 +63,14 @@ func burst(position: Vector3, color: Color, params: Dictionary) -> CPUParticles3
 	chosen.restart()
 	chosen.emitting = true
 	return chosen
+
+
+func set_density_scale(scale: float) -> void:
+	density_scale = clampf(scale, 0.1, 2.0)
+
+
+func get_density_scale() -> float:
+	return density_scale
 
 
 func active_count() -> int:

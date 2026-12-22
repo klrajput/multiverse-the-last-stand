@@ -1,0 +1,31 @@
+{
+  "presets": {
+    "low": {
+      "render_scale": 0.7,
+      "shadows": false,
+      "particle_scale": 0.5,
+      "max_fps": 30,
+      "glow": false
+    },
+    "medium": {
+      "render_scale": 0.85,
+      "shadows": true,
+      "particle_scale": 0.75,
+      "max_fps": 60,
+      "glow": true
+    },
+    "high": {
+      "render_scale": 1.0,
+      "shadows": true,
+      "particle_scale": 1.0,
+      "max_fps": 0,
+      "glow": true
+    }
+  },
+  "default_preset": "high",
+  "mobile_default_preset": "medium",
+  "fps_counter": {
+    "update_interval": 0.25,
+    "warning_fps": 27
+  }
+}

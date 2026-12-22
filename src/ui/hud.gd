@@ -33,6 +33,13 @@ var _numbers: Array[Dictionary] = []
 var _boss: Node
 var _boss_bar: BossBar
 var _pause_button: ShardButton
+var _ability_row: HBoxContainer
+var _hint_label: Label
+var _fps_label: Label
+var _fps_timer: float = 0.0
+var _fps_value: int = 0
+var _fps_config: Dictionary = {}
+var _touch_mode: bool = false
 
 
 signal pause_requested
@@ -65,6 +72,30 @@ func bind(hero: Hero, dummy: TrainingDummy, camera: Camera3D) -> void:
 
 func set_survival(mode: SurvivalMode) -> void:
 	_survival = mode
+
+
+func set_touch_mode(enabled: bool) -> void:
+	_touch_mode = enabled
+	if _ability_row != null:
+		_ability_row.visible = not enabled
+	if _hint_label != null:
+		_hint_label.visible = not enabled
+
+
+func is_touch_mode() -> bool:
+	return _touch_mode
+
+
+func get_fps_text() -> String:
+	return _fps_label.text if _fps_label != null else ""
+
+
+func get_fps_value() -> int:
+	return _fps_value
+
+
+func get_fps_label() -> Label:
+	return _fps_label
 
 
 func get_bar_value(which: String) -> float:
@@ -179,6 +210,21 @@ func _process(delta: float) -> void:
 		_hostile_label.visible = false
 	_update_boss_bar()
 	_update_numbers(delta)
+	_update_fps(delta)
+
+
+func _update_fps(delta: float) -> void:
+	if _fps_label == null:
+		return
+	_fps_timer += delta
+	var interval: float = maxf(float(_fps_config.get("update_interval", 0.25)), 0.05)
+	if _fps_timer < interval:
+		return
+	_fps_timer = 0.0
+	_fps_value = int(round(Engine.get_frames_per_second()))
+	_fps_label.text = "%d FPS" % _fps_value
+	var warning: int = int(_fps_config.get("warning_fps", 27))
+	_fps_label.add_theme_color_override("font_color", TITAN if _fps_value > 0 and _fps_value < warning else FRACTURE)
 
 
 func _update_abilities() -> void:
@@ -304,6 +350,7 @@ func _build() -> void:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 16)
 	root.add_child(row)
+	_ability_row = row
 	for slot in ABILITY_SLOTS:
 		var label := Label.new()
 		label.name = "Ability_" + slot
@@ -335,6 +382,7 @@ func _build() -> void:
 	hint.offset_bottom = -68.0
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	root.add_child(hint)
+	_hint_label = hint
 
 	_boss_bar = BossBar.new()
 	_boss_bar.name = "BossBar"
@@ -352,6 +400,26 @@ func _build() -> void:
 	_pause_button.tooltip_text = "Pause (Esc)"
 	root.add_child(_pause_button)
 	_pause_button.pressed.connect(func() -> void: pause_requested.emit())
+
+	_fps_config = GameSettings.fps_config()
+	_fps_label = Label.new()
+	_fps_label.name = "FpsLabel"
+	_fps_label.text = "0 FPS"
+	_fps_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fps_label.add_theme_color_override("font_color", FRACTURE)
+	_fps_label.add_theme_color_override("font_outline_color", VOID)
+	_fps_label.add_theme_constant_override("outline_size", 5)
+	_fps_label.add_theme_font_size_override("font_size", 14)
+	_fps_label.add_theme_font_override("font", UiTheme.bold_font())
+	_fps_label.anchor_left = 1.0
+	_fps_label.anchor_right = 1.0
+	_fps_label.offset_left = -268.0
+	_fps_label.offset_right = -148.0
+	_fps_label.offset_top = 86.0
+	_fps_label.offset_bottom = 108.0
+	_fps_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_fps_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	root.add_child(_fps_label)
 
 
 func _make_bar(node_name: String, fill_color: Color, right_anchored: bool) -> ProgressBar:

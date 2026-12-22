@@ -3,3 +3,5 @@ build/
 *.keystore
 .env
 artifacts/
+*.jks
+*.p12

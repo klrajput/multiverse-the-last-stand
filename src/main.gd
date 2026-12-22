@@ -6,6 +6,7 @@ extends Node3D
 const ARENA_DATA_PATH: String = "res://data/arena.json"
 const PLAYER_DATA_PATH: String = "res://data/player.json"
 const FEEL_DATA_PATH: String = "res://data/feel.json"
+const INPUT_DATA_PATH: String = "res://data/input.json"
 const STAGE_HERO_POSITION: Vector3 = Vector3(2.0, 0.06, 3.4)
 const STAGE_CAMERA_POSITION: Vector3 = Vector3(0.4, 2.0, 10.4)
 const STAGE_CAMERA_TARGET: Vector3 = Vector3(1.25, 1.35, 3.2)
@@ -55,6 +56,8 @@ var _lan_duration: float = -1.0
 var _lan_selftest: bool = false
 var _lan_selftest_quit_at: int = 0
 var _lan_result_printed: bool = false
+var _force_touch: bool = false
+var _aim_assist_config: Dictionary = {}
 
 
 func _ready() -> void:
@@ -87,8 +90,13 @@ func _ready() -> void:
 			_lan_duration = float(argument.trim_prefix("--lan-duration="))
 		elif argument == "--lan-selftest":
 			_lan_selftest = true
+		elif argument == "--touch":
+			_force_touch = true
 	_arena_data = _load_json(ARENA_DATA_PATH, "arena")
 	_feel = _load_json(FEEL_DATA_PATH, "feel")
+	var input_data: Dictionary = _load_json(INPUT_DATA_PATH, "input")
+	if input_data.get("aim_assist") is Dictionary:
+		_aim_assist_config = input_data["aim_assist"] as Dictionary
 	NeoEarthMap.build_environment(self, _arena_data)
 	NeoEarthMap.build_arena(self, _arena_data)
 	_build_input()
@@ -171,8 +179,7 @@ func _physics_process(delta: float) -> void:
 			_hero.camera_yaw = _camera_rig.yaw
 			_hero.apply_command(InputCommand.new())
 			return
-		_camera_rig.apply_look(command.look * GameSettings.look_sensitivity)
-		_hero.camera_yaw = _camera_rig.yaw
+		_apply_player_look(command.look, delta)
 		if _lan_client.is_local_dead():
 			_hero.apply_command(InputCommand.new())
 			return
@@ -204,13 +211,13 @@ func _physics_process(delta: float) -> void:
 			_hero.camera_yaw = _camera_rig.yaw
 			_hero.apply_command(InputCommand.new())
 			return
-	_camera_rig.apply_look(command.look * GameSettings.look_sensitivity)
-	_hero.camera_yaw = _camera_rig.yaw
+	_apply_player_look(command.look, delta)
 	_hero.apply_command(command)
 
 
 func _poll_command(delta: float) -> InputCommand:
 	if _touch_provider != null:
+		_touch_provider.set_active(_is_touch_active())
 		return _touch_provider.poll(delta)
 	if _keyboard_provider != null:
 		return _keyboard_provider.poll(delta)
@@ -511,6 +518,8 @@ func _build_hud() -> void:
 	add_child(_hud)
 	_hud.bind(_hero, null, _camera_rig.get_camera())
 	_hud.pause_requested.connect(_open_pause)
+	if _touch_provider != null:
+		_hud.set_touch_mode(true)
 
 
 func _build_survival() -> void:
@@ -523,6 +532,56 @@ func _build_survival() -> void:
 	_survival.setup(_hero, _enemies_root, _arena_data, {}, _run_options)
 	_hud.set_survival(_survival)
 	_survival.get_overlay().menu_requested.connect(_return_to_menu)
+
+
+func _is_touch_active() -> bool:
+	if _state != "run" or _paused:
+		return false
+	if _settings_panel != null and _settings_panel.is_open():
+		return false
+	if _break_reminder != null and _break_reminder.is_open():
+		return false
+	if _pause_menu != null and _pause_menu.is_open():
+		return false
+	if _lan_client != null and is_instance_valid(_lan_client):
+		return not _lan_client.is_finished()
+	if _arena_mode != null and is_instance_valid(_arena_mode):
+		return _arena_mode.accepts_input()
+	if _survival != null and is_instance_valid(_survival):
+		var phase: String = _survival.get_phase()
+		return phase != "victory" and phase != "defeat"
+	return false
+
+
+func _apply_player_look(look: Vector2, delta: float) -> void:
+	_camera_rig.apply_look(look * GameSettings.look_sensitivity)
+	if _touch_provider != null and _hero != null and is_instance_valid(_hero) and not _hero.is_dead() and not _aim_assist_config.is_empty():
+		var targets: Array[Vector3] = _collect_aim_targets()
+		if not targets.is_empty():
+			_camera_rig.yaw = AimAssist.assist_yaw(_camera_rig.yaw, _hero.global_position, targets, delta, _aim_assist_config)
+	_hero.camera_yaw = _camera_rig.yaw
+
+
+func _collect_aim_targets() -> Array[Vector3]:
+	var result: Array[Vector3] = []
+	if _state != "run" or _hero == null or not is_instance_valid(_hero):
+		return result
+	var height: float = float(_aim_assist_config.get("target_height", 1.15))
+	if _survival != null and is_instance_valid(_survival):
+		for node: Node in get_tree().get_nodes_in_group("enemies"):
+			if node == null or not is_instance_valid(node) or not (node is Node3D):
+				continue
+			if node.has_method("is_dead") and bool(node.call("is_dead")):
+				continue
+			result.append((node as Node3D).global_position + Vector3(0.0, height, 0.0))
+		return result
+	for node: Node in get_tree().get_nodes_in_group("arena_fighters"):
+		if node == _hero or node == null or not is_instance_valid(node) or not (node is Node3D):
+			continue
+		if node.has_method("is_dead") and bool(node.call("is_dead")):
+			continue
+		result.append((node as Node3D).global_position + Vector3(0.0, height, 0.0))
+	return result
 
 
 # ------------------------------- pause / settings / break -------------------------------
@@ -639,19 +698,16 @@ func _apply_audio_settings() -> void:
 
 
 func _apply_graphics_preset() -> void:
-	var preset: String = GameSettings.graphics_preset
-	var scale: float = 1.0
-	match preset:
-		"low":
-			scale = 0.7
-		"medium":
-			scale = 0.85
+	var config: Dictionary = GameSettings.preset_config(GameSettings.graphics_preset)
 	var viewport: Viewport = get_viewport()
 	if viewport != null:
-		viewport.scaling_3d_scale = scale
+		viewport.scaling_3d_scale = float(config.get("render_scale", 1.0))
 	var sun := get_node_or_null("Sun") as DirectionalLight3D
 	if sun != null:
-		sun.shadow_enabled = preset != "low"
+		sun.shadow_enabled = bool(config.get("shadows", true))
+	Engine.max_fps = int(config.get("max_fps", 0))
+	if _particle_pool != null and is_instance_valid(_particle_pool):
+		_particle_pool.set_density_scale(float(config.get("particle_scale", 1.0)))
 
 
 func _open_break_reminder() -> void:
@@ -1215,7 +1271,7 @@ func _maybe_print_lan_result(victory: bool) -> void:
 
 
 func _build_input() -> void:
-	if DisplayServer.is_touchscreen_available() or OS.has_feature("mobile"):
+	if _force_touch or DisplayServer.is_touchscreen_available() or OS.has_feature("mobile"):
 		var layer := CanvasLayer.new()
 		layer.name = "TouchLayer"
 		layer.layer = 10

@@ -14,6 +14,7 @@ config/name="Multiverse: The Last Stand"
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.8", "Mobile")
 boot_splash/bg_color=Color(0.105882, 0.0588235, 0.231373, 1)
+config/icon="res://assets/icon.png"
 
 [display]
 
@@ -21,6 +22,7 @@ window/size/viewport_width=1280
 window/size/viewport_height=720
 window/size/window_width_override=1280
 window/size/window_height_override=720
+window/handheld/orientation=0
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 
@@ -414,3 +416,4 @@ choice_3={
 [rendering]
 
 renderer/rendering_method="mobile"
+textures/vram_compression/import_etc2_astc=true

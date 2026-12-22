@@ -2,15 +2,69 @@
   "mouse_look_sensitivity": 0.0025,
   "touch_look_sensitivity": 0.006,
   "move_deadzone": 0.2,
-  "touch_stick_radius": 80.0,
+  "touch_stick_radius": 84.0,
   "touch_stick_deadzone": 0.15,
-  "touch_idle_stick_position": [0.12, 0.74],
+  "touch_idle_stick_position": [
+    0.13,
+    0.72
+  ],
   "touch_buttons": {
-    "attack": {"position": [0.88, 0.78], "radius": 58.0, "label": "ATK"},
-    "ability_1": {"position": [0.70, 0.70], "radius": 36.0, "label": "Q"},
-    "ability_2": {"position": [0.79, 0.62], "radius": 36.0, "label": "E"},
-    "ultimate": {"position": [0.88, 0.63], "radius": 42.0, "label": "R"},
-    "jump": {"position": [0.72, 0.88], "radius": 40.0, "label": "JUMP"},
-    "dodge": {"position": [0.90, 0.93], "radius": 40.0, "label": "DODGE"}
+    "attack": {
+      "position": [
+        0.84,
+        0.75
+      ],
+      "radius": 62.0,
+      "label": "ATK"
+    },
+    "ability_1": {
+      "position": [
+        0.66,
+        0.69
+      ],
+      "radius": 40.0,
+      "label": "Q"
+    },
+    "ability_2": {
+      "position": [
+        0.74,
+        0.59
+      ],
+      "radius": 40.0,
+      "label": "E"
+    },
+    "ultimate": {
+      "position": [
+        0.86,
+        0.6
+      ],
+      "radius": 46.0,
+      "label": "R"
+    },
+    "jump": {
+      "position": [
+        0.68,
+        0.87
+      ],
+      "radius": 44.0,
+      "label": "JUMP"
+    },
+    "dodge": {
+      "position": [
+        0.86,
+        0.91
+      ],
+      "radius": 42.0,
+      "label": "DODGE"
+    }
+  },
+  "aim_assist": {
+    "enabled": true,
+    "range": 16.0,
+    "min_range": 0.6,
+    "cone_degrees": 38.0,
+    "turn_rate_degrees": 240.0,
+    "distance_weight": 0.01,
+    "target_height": 1.15
   }
 }

@@ -12,6 +12,7 @@ const COLOR_BUTTON_HELD: Color = Color(0.098, 0.941, 0.847, 0.85)
 const COLOR_TEXT: Color = Color(0.969, 0.957, 1.0, 1.0)
 const BUTTON_HIT_SCALE: float = 1.1
 
+var active: bool = true
 var _data: Dictionary = {}
 var _buttons: Dictionary = {}
 var _stick_radius: float = 0.0
@@ -42,6 +43,8 @@ func _ready() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if not active:
+		return
 	if event is InputEventScreenTouch:
 		var touch := event as InputEventScreenTouch
 		if touch.pressed:
@@ -53,8 +56,34 @@ func _input(event: InputEvent) -> void:
 		_on_touch_drag(drag.index, drag.position, drag.relative)
 
 
+func set_active(value: bool) -> void:
+	if active == value:
+		return
+	active = value
+	if not active:
+		reset_state()
+	queue_redraw()
+
+
+func is_active() -> bool:
+	return active
+
+
+func reset_state() -> void:
+	_stick_touch = -1
+	_stick_origin = Vector2.ZERO
+	_stick_current = Vector2.ZERO
+	_look_touch = -1
+	_look_accum = Vector2.ZERO
+	_button_touches.clear()
+	_pending.clear()
+	_held.clear()
+
+
 func poll(_delta: float) -> InputCommand:
 	var command := InputCommand.new()
+	if not active:
+		return command
 	if _stick_touch != -1:
 		var offset: Vector2 = (_stick_current - _stick_origin) / _stick_radius
 		if offset.length() > 1.0:
@@ -143,7 +172,7 @@ func _sync_size() -> void:
 
 
 func _draw() -> void:
-	if _data.is_empty():
+	if _data.is_empty() or not active:
 		return
 	var font: Font = ThemeDB.fallback_font
 
