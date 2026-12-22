@@ -23,7 +23,8 @@
         "stun": 0.05,
         "hitstop": 0.035,
         "color": "#FFE500",
-        "extra_spread_degrees": 10.0
+        "extra_spread_degrees": 10.0,
+        "anim": "Pistol_Shoot"
       },
       "special": {
         "type": "chain_lightning",
@@ -38,7 +39,8 @@
         "knockback": 1.0,
         "knockback_up": 0.5,
         "hitstop": 0.05,
-        "color": "#19F0D8"
+        "color": "#19F0D8",
+        "anim": "Spell_Simple_Shoot"
       },
       "defensive": {
         "type": "static_dash",
@@ -53,7 +55,8 @@
         "knockback": 1.5,
         "knockback_up": 0.5,
         "stun": 0.2,
-        "hitstop": 0.03
+        "hitstop": 0.03,
+        "anim": "Roll"
       },
       "ultimate": {
         "type": "city_block_storm",
@@ -73,7 +76,8 @@
         "stun": 0.2,
         "hitstop": 0.05,
         "warning_color": "#FFE500",
-        "storm_color": "#19F0D8"
+        "storm_color": "#19F0D8",
+        "anim": "Spell_Simple_Enter"
       }
     }
   },
@@ -104,7 +108,8 @@
         "stun": 0.1,
         "finisher_stun": 0.35,
         "hitstop": 0.045,
-        "finisher_hitstop": 0.065
+        "finisher_hitstop": 0.065,
+        "anim": "Punch_Jab"
       },
       "special": {
         "type": "ground_slam",
@@ -119,7 +124,8 @@
         "stun": 0.6,
         "hitstop": 0.065,
         "color": "#FF6B1A",
-        "show_duration": 0.25
+        "show_duration": 0.25,
+        "anim": "Punch_Cross"
       },
       "defensive": {
         "type": "plated_guard",
@@ -128,7 +134,8 @@
         "cooldown": 12.0,
         "duration": 3.0,
         "shield": 40.0,
-        "damage_scale": 0.5
+        "damage_scale": 0.5,
+        "anim": "Punch_Enter"
       },
       "ultimate": {
         "type": "unstoppable_charge",
@@ -148,7 +155,8 @@
         "stun": 0.5,
         "hitstop": 0.065,
         "invulnerable": true,
-        "warning_color": "#FF6B1A"
+        "warning_color": "#FF6B1A",
+        "anim": "Sprint"
       }
     }
   },
@@ -173,7 +181,8 @@
         "knockback": 1.5,
         "knockback_up": 0.5,
         "stun": 0.05,
-        "hitstop": 0.03
+        "hitstop": 0.03,
+        "anim": "Sword_Attack"
       },
       "special": {
         "type": "blink_behind",
@@ -189,7 +198,8 @@
         "knockback_up": 0.5,
         "stun": 0.4,
         "hitstop": 0.05,
-        "color": "#FF2E88"
+        "color": "#FF2E88",
+        "anim": "Sword_Attack"
       },
       "defensive": {
         "type": "decoy",
@@ -203,7 +213,8 @@
         "decoy_color": "#FF2E88",
         "decoy_alpha": 0.55,
         "invulnerable": 0.35,
-        "spawn_forward": 0.8
+        "spawn_forward": 0.8,
+        "anim": "Punch_Enter"
       },
       "ultimate": {
         "type": "shadow_dimension",
@@ -225,7 +236,8 @@
         "speed_multiplier": 1.5,
         "invulnerable": true,
         "warning_color": "#FF2E88",
-        "dimension_color": "#6B2BFF"
+        "dimension_color": "#6B2BFF",
+        "anim": "Spell_Simple_Enter"
       }
     }
   }

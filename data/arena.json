@@ -1,30 +1,646 @@
 {
-  "size": [40.0, 1.0, 40.0],
-  "floor_color": "#2A1A56",
-  "floor_roughness": 0.85,
+  "size": [
+    40.0,
+    1.0,
+    40.0
+  ],
+  "floor_color": "#120A2A",
+  "floor_roughness": 0.9,
   "grid_color": "#19F0D8",
-  "grid_spacing": 2.0,
+  "grid_spacing": 2.5,
   "grid_y": 0.02,
   "border_color": "#FF2E88",
   "border_width": 0.25,
   "border_height": 0.1,
   "background_color": "#1B0F3B",
-  "ambient_color": "#9D8CFF",
-  "ambient_energy": 0.6,
-  "sun_color": "#F7F4FF",
-  "sun_energy": 1.2,
-  "sun_rotation_degrees": [-50.0, -30.0, 0.0],
-  "obstacle_color": "#3A2570",
+  "ambient_color": "#8E7BFF",
+  "ambient_energy": 0.5,
+  "sun_color": "#FFF1E0",
+  "sun_energy": 0.95,
+  "sun_rotation_degrees": [
+    -48.0,
+    -35.0,
+    0.0
+  ],
+  "obstacle_color": "#2A1A56",
   "obstacle_roughness": 0.8,
   "obstacles": [
-    {"name": "WallWest", "position": [-20.25, 1.5, 0.0], "size": [0.5, 3.0, 40.0]},
-    {"name": "WallEast", "position": [20.25, 1.5, 0.0], "size": [0.5, 3.0, 40.0]},
-    {"name": "WallNorth", "position": [0.0, 1.5, -20.25], "size": [40.0, 3.0, 0.5]},
-    {"name": "WallSouth", "position": [0.0, 1.5, 20.25], "size": [40.0, 3.0, 0.5]},
-    {"name": "BlockA", "position": [5.0, 1.25, -5.0], "size": [3.0, 2.5, 3.0]},
-    {"name": "BlockB", "position": [-6.0, 1.25, 4.0], "size": [3.0, 2.5, 3.0]}
+    {
+      "name": "WallWest",
+      "position": [
+        -20.25,
+        0.7,
+        0.0
+      ],
+      "size": [
+        0.5,
+        1.4,
+        40.0
+      ],
+      "kind": "barrier"
+    },
+    {
+      "name": "WallEast",
+      "position": [
+        20.25,
+        0.7,
+        0.0
+      ],
+      "size": [
+        0.5,
+        1.4,
+        40.0
+      ],
+      "kind": "barrier"
+    },
+    {
+      "name": "WallNorth",
+      "position": [
+        0.0,
+        0.7,
+        -20.25
+      ],
+      "size": [
+        40.0,
+        1.4,
+        0.5
+      ],
+      "kind": "barrier"
+    },
+    {
+      "name": "WallSouth",
+      "position": [
+        0.0,
+        0.7,
+        20.25
+      ],
+      "size": [
+        40.0,
+        1.4,
+        0.5
+      ],
+      "kind": "barrier"
+    },
+    {
+      "name": "BlockA",
+      "position": [
+        5.0,
+        1.9,
+        -5.0
+      ],
+      "size": [
+        3.8,
+        3.8,
+        3.8
+      ],
+      "kind": "building",
+      "seed": 1
+    },
+    {
+      "name": "BlockB",
+      "position": [
+        -6.0,
+        1.9,
+        4.0
+      ],
+      "size": [
+        3.8,
+        3.8,
+        3.8
+      ],
+      "kind": "building",
+      "seed": 2
+    }
   ],
-  "camera_position": [0.0, 26.0, 34.0],
-  "camera_target": [0.0, 0.0, 0.0],
-  "camera_fov": 55.0
+  "camera_position": [
+    0.0,
+    26.0,
+    34.0
+  ],
+  "camera_target": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "camera_fov": 55.0,
+  "sky": {
+    "top_color": "#090418",
+    "horizon_color": "#3B1A6B",
+    "bottom_color": "#120A2A",
+    "glow_color": "#FF2E88",
+    "planet_color": "#19F0D8",
+    "planet_dir": [
+      -0.36,
+      0.34,
+      -0.87
+    ],
+    "star_density": 0.9972
+  },
+  "fog": {
+    "enabled": true,
+    "color": "#241046",
+    "density": 0.0045
+  },
+  "city": {
+    "ground_color": "#140B2E",
+    "ground_size": 260.0,
+    "wall_color": "#1D103F",
+    "window_colors": [
+      "#FFE500",
+      "#19F0D8",
+      "#FF2E88",
+      "#FF6B1A"
+    ],
+    "window_lit_ratio": 0.42,
+    "window_emission": 1.45,
+    "outline_width": 0.07,
+    "outline_color": "#0A0518",
+    "buildings": [
+      {
+        "name": "N1",
+        "position": [
+          -16.0,
+          4.5,
+          -33.0
+        ],
+        "size": [
+          11.0,
+          9.0,
+          10.0
+        ],
+        "seed": 11
+      },
+      {
+        "name": "N2",
+        "position": [
+          16.0,
+          4.0,
+          -33.0
+        ],
+        "size": [
+          11.0,
+          8.0,
+          10.0
+        ],
+        "seed": 12
+      },
+      {
+        "name": "N3",
+        "position": [
+          -6.2,
+          3.2,
+          -35.0
+        ],
+        "size": [
+          6.0,
+          6.4,
+          8.0
+        ],
+        "seed": 13
+      },
+      {
+        "name": "N4",
+        "position": [
+          6.5,
+          3.0,
+          -35.0
+        ],
+        "size": [
+          6.0,
+          6.0,
+          8.0
+        ],
+        "seed": 14
+      },
+      {
+        "name": "N5",
+        "position": [
+          -24.0,
+          8.0,
+          -47.0
+        ],
+        "size": [
+          12.0,
+          16.0,
+          12.0
+        ],
+        "seed": 15
+      },
+      {
+        "name": "N6",
+        "position": [
+          0.0,
+          8.0,
+          -50.0
+        ],
+        "size": [
+          14.0,
+          16.0,
+          12.0
+        ],
+        "seed": 16
+      },
+      {
+        "name": "N7",
+        "position": [
+          24.0,
+          7.5,
+          -47.0
+        ],
+        "size": [
+          12.0,
+          15.0,
+          12.0
+        ],
+        "seed": 17
+      },
+      {
+        "name": "N8",
+        "position": [
+          -11.0,
+          7.0,
+          -49.0
+        ],
+        "size": [
+          10.0,
+          14.0,
+          10.0
+        ],
+        "seed": 18
+      },
+      {
+        "name": "N9",
+        "position": [
+          12.0,
+          7.5,
+          -49.0
+        ],
+        "size": [
+          10.0,
+          15.0,
+          10.0
+        ],
+        "seed": 19
+      },
+      {
+        "name": "N10",
+        "position": [
+          -20.0,
+          10.0,
+          -63.0
+        ],
+        "size": [
+          14.0,
+          20.0,
+          12.0
+        ],
+        "seed": 20
+      },
+      {
+        "name": "N11",
+        "position": [
+          4.0,
+          10.5,
+          -65.0
+        ],
+        "size": [
+          16.0,
+          21.0,
+          14.0
+        ],
+        "seed": 21
+      },
+      {
+        "name": "N12",
+        "position": [
+          26.0,
+          9.5,
+          -62.0
+        ],
+        "size": [
+          12.0,
+          19.0,
+          12.0
+        ],
+        "seed": 22
+      },
+      {
+        "name": "E1",
+        "position": [
+          33.0,
+          6.0,
+          -14.0
+        ],
+        "size": [
+          10.0,
+          12.0,
+          12.0
+        ],
+        "seed": 23
+      },
+      {
+        "name": "E2",
+        "position": [
+          34.0,
+          7.0,
+          2.0
+        ],
+        "size": [
+          10.0,
+          14.0,
+          12.0
+        ],
+        "seed": 24
+      },
+      {
+        "name": "E3",
+        "position": [
+          33.0,
+          8.0,
+          18.0
+        ],
+        "size": [
+          10.0,
+          16.0,
+          12.0
+        ],
+        "seed": 25
+      },
+      {
+        "name": "E4",
+        "position": [
+          44.0,
+          11.0,
+          -30.0
+        ],
+        "size": [
+          12.0,
+          22.0,
+          12.0
+        ],
+        "seed": 26
+      },
+      {
+        "name": "W1",
+        "position": [
+          -33.0,
+          5.5,
+          -14.0
+        ],
+        "size": [
+          10.0,
+          11.0,
+          12.0
+        ],
+        "seed": 27
+      },
+      {
+        "name": "W2",
+        "position": [
+          -34.0,
+          6.5,
+          2.0
+        ],
+        "size": [
+          10.0,
+          13.0,
+          12.0
+        ],
+        "seed": 28
+      },
+      {
+        "name": "W3",
+        "position": [
+          -33.0,
+          7.5,
+          18.0
+        ],
+        "size": [
+          10.0,
+          15.0,
+          12.0
+        ],
+        "seed": 29
+      },
+      {
+        "name": "W4",
+        "position": [
+          -44.0,
+          10.0,
+          -30.0
+        ],
+        "size": [
+          12.0,
+          20.0,
+          12.0
+        ],
+        "seed": 30
+      },
+      {
+        "name": "S1",
+        "position": [
+          -14.0,
+          5.0,
+          32.0
+        ],
+        "size": [
+          12.0,
+          10.0,
+          10.0
+        ],
+        "seed": 31
+      },
+      {
+        "name": "S2",
+        "position": [
+          12.0,
+          6.0,
+          33.0
+        ],
+        "size": [
+          12.0,
+          12.0,
+          10.0
+        ],
+        "seed": 32
+      },
+      {
+        "name": "S3",
+        "position": [
+          0.0,
+          4.5,
+          38.0
+        ],
+        "size": [
+          14.0,
+          9.0,
+          12.0
+        ],
+        "seed": 33
+      }
+    ],
+    "neon": [
+      {
+        "position": [
+          -20.8,
+          4.2,
+          -28.0
+        ],
+        "size": [
+          0.32,
+          6.5,
+          0.32
+        ],
+        "color": "#19F0D8"
+      },
+      {
+        "position": [
+          -11.2,
+          4.2,
+          -28.0
+        ],
+        "size": [
+          0.32,
+          6.5,
+          0.32
+        ],
+        "color": "#FFE500"
+      },
+      {
+        "position": [
+          11.2,
+          3.4,
+          -28.0
+        ],
+        "size": [
+          0.32,
+          5.5,
+          0.32
+        ],
+        "color": "#FF2E88"
+      },
+      {
+        "position": [
+          20.8,
+          3.4,
+          -28.0
+        ],
+        "size": [
+          0.32,
+          5.5,
+          0.32
+        ],
+        "color": "#19F0D8"
+      },
+      {
+        "position": [
+          0.0,
+          8.0,
+          -43.8
+        ],
+        "size": [
+          0.36,
+          12.0,
+          0.36
+        ],
+        "color": "#19F0D8"
+      },
+      {
+        "position": [
+          27.8,
+          6.0,
+          -14.0
+        ],
+        "size": [
+          0.32,
+          0.32,
+          7.0
+        ],
+        "color": "#FF2E88"
+      },
+      {
+        "position": [
+          -27.8,
+          6.0,
+          -14.0
+        ],
+        "size": [
+          0.32,
+          0.32,
+          7.0
+        ],
+        "color": "#FFE500"
+      },
+      {
+        "position": [
+          28.8,
+          6.0,
+          2.0
+        ],
+        "size": [
+          0.32,
+          0.32,
+          7.0
+        ],
+        "color": "#FF6B1A"
+      },
+      {
+        "position": [
+          -28.8,
+          6.0,
+          2.0
+        ],
+        "size": [
+          0.32,
+          0.32,
+          7.0
+        ],
+        "color": "#19F0D8"
+      }
+    ],
+    "signs": [
+      {
+        "text": "NEO EARTH",
+        "position": [
+          0.0,
+          8.8,
+          -36.0
+        ],
+        "font_size": 120,
+        "pixel_size": 0.032,
+        "color": "#19F0D8",
+        "outline_color": "#1B0F3B",
+        "outline_size": 14,
+        "rotation_y": 0.0
+      },
+      {
+        "text": "SECTOR 07",
+        "position": [
+          -9.0,
+          6.2,
+          -27.6
+        ],
+        "font_size": 96,
+        "pixel_size": 0.02,
+        "color": "#FF2E88",
+        "outline_color": "#1B0F3B",
+        "outline_size": 12,
+        "rotation_y": 0.0
+      },
+      {
+        "text": "LAST STAND",
+        "position": [
+          24.0,
+          6.6,
+          -27.6
+        ],
+        "font_size": 96,
+        "pixel_size": 0.02,
+        "color": "#FFE500",
+        "outline_color": "#1B0F3B",
+        "outline_size": 12,
+        "rotation_y": 0.0
+      }
+    ]
+  }
 }

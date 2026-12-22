@@ -189,6 +189,43 @@ def synth_dodge():
     write_wav("dodge.wav", out)
 
 
+
+
+def synth_ultimate_charge():
+    random.seed(21)
+    dur = 1.0
+    out = []
+    prev = 0.0
+    for i in range(int(SR * dur)):
+        t = i / SR
+        e = envelope(t, dur, 0.05, 2.2)
+        f = sweep(70.0, 220.0, t, dur)
+        phase = 2 * math.pi * f * t
+        saw = 2.0 * ((phase / (2 * math.pi)) % 1.0) - 1.0
+        noise = random.random() * 2.0 - 1.0
+        prev = prev * 0.9 + noise * 0.1
+        clank = 0.0
+        for start in (0.12, 0.4, 0.68):
+            if start <= t < start + 0.06:
+                clank += envelope(t - start, 0.06, 0.001, 12.0) * (random.random() * 2.0 - 1.0) * 0.9
+        out.append(e * (0.55 * saw + 0.5 * math.sin(phase * 0.5) + 0.25 * prev) + clank)
+    write_wav("ultimate_charge.wav", out)
+
+
+def synth_ultimate_shadow():
+    random.seed(22)
+    dur = 1.1
+    out = []
+    for i in range(int(SR * dur)):
+        t = i / SR
+        e = envelope(t, dur, 0.06, 2.4)
+        f = sweep(520.0, 110.0, t, dur)
+        shimmer = 0.5 + 0.5 * math.sin(2 * math.pi * 9.0 * t)
+        whisper = (random.random() * 2.0 - 1.0) * 0.25 * shimmer
+        out.append(e * (0.55 * math.sin(2 * math.pi * f * t) + 0.3 * math.sin(2 * math.pi * f * 1.5 * t) + whisper))
+    write_wav("ultimate_shadow.wav", out)
+
+
 if __name__ == "__main__":
     synth_hit_light()
     synth_hit_heavy()
@@ -200,3 +237,5 @@ if __name__ == "__main__":
     synth_dummy_respawn()
     synth_jump()
     synth_dodge()
+    synth_ultimate_charge()
+    synth_ultimate_shadow()

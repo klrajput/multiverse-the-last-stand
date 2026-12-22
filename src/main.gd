@@ -34,8 +34,8 @@ func _ready() -> void:
 			_requested_hero = argument.trim_prefix("--hero=")
 	_arena_data = _load_json(ARENA_DATA_PATH, "arena")
 	_feel = _load_json(FEEL_DATA_PATH, "feel")
-	_build_environment(_arena_data)
-	_build_arena(_arena_data)
+	NeoEarthMap.build_environment(self, _arena_data)
+	NeoEarthMap.build_arena(self, _arena_data)
 	_build_input()
 	_build_feedback()
 	EventBus.instance.damage_dealt.connect(_on_damage_dealt)
@@ -245,7 +245,10 @@ func _on_ability_used(_hero: Node, slot: String) -> void:
 	if slot != "ultimate":
 		return
 	if _screen_crack != null:
-		_screen_crack.trigger()
+		var crack_color: Color = Color(0.098, 0.941, 0.847)
+		if _hero != null and is_instance_valid(_hero):
+			crack_color = _hero.get_color()
+		_screen_crack.trigger(crack_color)
 	if _camera_rig != null:
 		var shake: Dictionary = _feel.get("camera_shake", {})
 		_camera_rig.apply_shake(float(shake.get("ultimate", 0.9)), float(shake.get("ultimate_duration", 0.45)))
@@ -267,150 +270,6 @@ func _build_input() -> void:
 		_keyboard_provider = KeyboardMouseProvider.new()
 		_keyboard_provider.name = "KeyboardMouseProvider"
 		add_child(_keyboard_provider)
-
-
-func _build_environment(data: Dictionary) -> void:
-	var environment := Environment.new()
-	environment.background_mode = Environment.BG_COLOR
-	environment.background_color = _color(data, "background_color")
-	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = _color(data, "ambient_color")
-	environment.ambient_light_energy = float(data["ambient_energy"])
-
-	var world_environment := WorldEnvironment.new()
-	world_environment.name = "Environment"
-	world_environment.environment = environment
-	add_child(world_environment)
-
-	var sun := DirectionalLight3D.new()
-	sun.name = "Sun"
-	sun.light_color = _color(data, "sun_color")
-	sun.light_energy = float(data["sun_energy"])
-	var rotation: Array = data["sun_rotation_degrees"]
-	sun.rotation_degrees = Vector3(float(rotation[0]), float(rotation[1]), float(rotation[2]))
-	sun.shadow_enabled = true
-	add_child(sun)
-
-
-func _build_arena(data: Dictionary) -> void:
-	var arena := Node3D.new()
-	arena.name = "Arena"
-	add_child(arena)
-	var size: Vector3 = _vec3(data["size"])
-	_build_floor(arena, data, size)
-	_build_grid(arena, data, size)
-	_build_border(arena, data, size)
-	_build_obstacles(arena, data)
-
-
-func _build_floor(arena: Node3D, data: Dictionary, size: Vector3) -> void:
-	var body := StaticBody3D.new()
-	body.name = "Floor"
-	body.position = Vector3(0.0, -size.y * 0.5, 0.0)
-
-	var collision := CollisionShape3D.new()
-	var shape := BoxShape3D.new()
-	shape.size = size
-	collision.shape = shape
-	body.add_child(collision)
-
-	var mesh_instance := MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	mesh_instance.mesh = mesh
-	var material := StandardMaterial3D.new()
-	material.albedo_color = _color(data, "floor_color")
-	material.roughness = float(data["floor_roughness"])
-	mesh_instance.material_override = material
-	body.add_child(mesh_instance)
-	arena.add_child(body)
-
-
-func _build_grid(arena: Node3D, data: Dictionary, size: Vector3) -> void:
-	var material := StandardMaterial3D.new()
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.albedo_color = _color(data, "grid_color")
-
-	var mesh := ImmediateMesh.new()
-	mesh.surface_begin(Mesh.PRIMITIVE_LINES, material)
-	var half_x: float = size.x * 0.5
-	var half_z: float = size.z * 0.5
-	var spacing: float = float(data["grid_spacing"])
-	var y: float = float(data["grid_y"])
-	var x: float = -half_x
-	while x <= half_x + 0.001:
-		mesh.surface_add_vertex(Vector3(x, y, -half_z))
-		mesh.surface_add_vertex(Vector3(x, y, half_z))
-		x += spacing
-	var z: float = -half_z
-	while z <= half_z + 0.001:
-		mesh.surface_add_vertex(Vector3(-half_x, y, z))
-		mesh.surface_add_vertex(Vector3(half_x, y, z))
-		z += spacing
-	mesh.surface_end()
-
-	var grid := MeshInstance3D.new()
-	grid.name = "Grid"
-	grid.mesh = mesh
-	grid.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	arena.add_child(grid)
-
-
-func _build_border(arena: Node3D, data: Dictionary, size: Vector3) -> void:
-	var border := Node3D.new()
-	border.name = "Border"
-	arena.add_child(border)
-	var width: float = float(data["border_width"])
-	var height: float = float(data["border_height"])
-	var material := StandardMaterial3D.new()
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.albedo_color = _color(data, "border_color")
-	var half_x: float = size.x * 0.5
-	var half_z: float = size.z * 0.5
-	var strips: Array[Dictionary] = [
-		{"name": "North", "size": Vector3(size.x, height, width), "pos": Vector3(0.0, height * 0.5, -(half_z - width * 0.5))},
-		{"name": "South", "size": Vector3(size.x, height, width), "pos": Vector3(0.0, height * 0.5, half_z - width * 0.5)},
-		{"name": "West", "size": Vector3(width, height, size.z), "pos": Vector3(-(half_x - width * 0.5), height * 0.5, 0.0)},
-		{"name": "East", "size": Vector3(width, height, size.z), "pos": Vector3(half_x - width * 0.5, height * 0.5, 0.0)},
-	]
-	for strip: Dictionary in strips:
-		var mesh_instance := MeshInstance3D.new()
-		mesh_instance.name = String(strip["name"])
-		var mesh := BoxMesh.new()
-		mesh.size = strip["size"]
-		mesh_instance.mesh = mesh
-		mesh_instance.material_override = material
-		mesh_instance.position = strip["pos"]
-		mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		border.add_child(mesh_instance)
-
-
-func _build_obstacles(arena: Node3D, data: Dictionary) -> void:
-	var obstacles: Array = data.get("obstacles", [])
-	if obstacles.is_empty():
-		return
-	var group := Node3D.new()
-	group.name = "Obstacles"
-	arena.add_child(group)
-	var material := StandardMaterial3D.new()
-	material.albedo_color = _color(data, "obstacle_color")
-	material.roughness = float(data["obstacle_roughness"])
-	for entry: Dictionary in obstacles:
-		var body := StaticBody3D.new()
-		body.name = String(entry["name"])
-		body.position = _vec3(entry["position"])
-		var collision := CollisionShape3D.new()
-		var shape := BoxShape3D.new()
-		shape.size = _vec3(entry["size"])
-		collision.shape = shape
-		body.add_child(collision)
-		var mesh_instance := MeshInstance3D.new()
-		var mesh := BoxMesh.new()
-		mesh.size = _vec3(entry["size"])
-		mesh_instance.mesh = mesh
-		mesh_instance.material_override = material
-		body.add_child(mesh_instance)
-		group.add_child(body)
 
 
 func _load_json(path: String, label: String) -> Dictionary:

@@ -9,7 +9,7 @@ const FEEL_DATA_PATH: String = "res://data/feel.json"
 var _health: Health
 var _combat: Dictionary = {}
 var _feel: Dictionary = {}
-var _body_material: StandardMaterial3D
+var _body_material: ShaderMaterial
 var _base_color: Color = Color.WHITE
 var _flash_color: Color = Color.WHITE
 var _flash_left: float = 0.0
@@ -93,14 +93,18 @@ func _process(delta: float) -> void:
 	if _flash_left > 0.0:
 		_flash_left = maxf(0.0, _flash_left - delta)
 		if _flash_left <= 0.0 and _body_material != null:
-			_body_material.albedo_color = _base_color
+			_body_material.set_shader_parameter("base_color", _base_color)
+			_body_material.set_shader_parameter("emission_color", Color.from_string(String(_combat["dummy_target_color"]), Color.ORANGE))
+			_body_material.set_shader_parameter("emission_energy", 0.05)
 
 
 func _on_health_changed(_current: float, _maximum: float) -> void:
 	if _dead or _body_material == null:
 		return
 	_flash_left = float(_feel["hit_flash_duration"])
-	_body_material.albedo_color = _flash_color
+	_body_material.set_shader_parameter("base_color", _flash_color)
+	_body_material.set_shader_parameter("emission_color", _flash_color)
+	_body_material.set_shader_parameter("emission_energy", 1.5)
 
 
 func _on_died() -> void:
@@ -124,7 +128,9 @@ func _respawn() -> void:
 	if _visual != null:
 		_visual.visible = true
 	if _body_material != null:
-		_body_material.albedo_color = _base_color
+		_body_material.set_shader_parameter("base_color", _base_color)
+		_body_material.set_shader_parameter("emission_color", Color.from_string(String(_combat["dummy_target_color"]), Color.ORANGE))
+		_body_material.set_shader_parameter("emission_energy", 0.05)
 	_health.reset()
 	_dead = false
 	EventBus.instance.combatant_respawned.emit(self)
@@ -146,8 +152,8 @@ func _build_body() -> void:
 
 	_base_color = Color.from_string(String(_combat["dummy_color"]), Color.MAGENTA)
 	_flash_color = Color.from_string(String(_feel["hit_flash_color"]), Color.WHITE)
-	_body_material = StandardMaterial3D.new()
-	_body_material.albedo_color = _base_color
+	var target_color: Color = Color.from_string(String(_combat["dummy_target_color"]), Color.ORANGE)
+	_body_material = ToonFactory.toon_material(_base_color, target_color, 0.05, 0.6, target_color)
 
 	var body := MeshInstance3D.new()
 	body.name = "Body"
@@ -157,6 +163,7 @@ func _build_body() -> void:
 	body.mesh = body_mesh
 	body.position = Vector3(0.0, 0.85, 0.0)
 	body.material_override = _body_material
+	ToonFactory.add_outline_child(body, 0.03)
 	_visual.add_child(body)
 
 	var head := MeshInstance3D.new()
@@ -167,24 +174,19 @@ func _build_body() -> void:
 	head.mesh = head_mesh
 	head.position = Vector3(0.0, 1.88, 0.0)
 	head.material_override = _body_material
+	ToonFactory.add_outline_child(head, 0.03)
 	_visual.add_child(head)
 
-	var target_disc := MeshInstance3D.new()
-	target_disc.name = "Target"
 	var disc_mesh := CylinderMesh.new()
 	disc_mesh.top_radius = 0.28
 	disc_mesh.bottom_radius = 0.28
 	disc_mesh.height = 0.08
-	target_disc.mesh = disc_mesh
-	target_disc.rotation_degrees = Vector3(90.0, 0.0, 0.0)
-	target_disc.position = Vector3(0.0, 1.2, 0.44)
-	var disc_material := StandardMaterial3D.new()
-	disc_material.albedo_color = Color.from_string(String(_combat["dummy_target_color"]), Color.MAGENTA)
-	disc_material.emission_enabled = true
-	disc_material.emission = Color.from_string(String(_combat["dummy_head_color"]), Color.CYAN)
-	disc_material.emission_energy_multiplier = 0.35
-	target_disc.material_override = disc_material
-	_visual.add_child(target_disc)
+	disc_mesh.radial_segments = 16
+	ToonFactory.add_mesh(_visual, disc_mesh, target_color, target_color, 0.9, 0.02, Vector3(0.0, 1.2, 0.44), Vector3(deg_to_rad(90.0), 0.0, 0.0), ToonFactory.DEFAULT_OUTLINE_COLOR, "Target")
+	# Shoulder posts make the dummy read as a training target silhouette.
+	var post_mesh := BoxMesh.new()
+	post_mesh.size = Vector3(1.15, 0.12, 0.14)
+	ToonFactory.add_mesh(_visual, post_mesh, _base_color, target_color, 0.08, 0.022, Vector3(0.0, 1.44, 0.0), Vector3.ZERO, ToonFactory.DEFAULT_OUTLINE_COLOR, "Arms")
 
 
 func _load_data(path: String, label: String) -> Dictionary:

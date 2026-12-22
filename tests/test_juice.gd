@@ -28,7 +28,7 @@ func test_audio_manager_events_pitch_and_bus() -> void:
 	var audio := AudioManager.new()
 	_tree().root.add_child(audio)
 	await _tree().process_frame
-	check_eq(audio.get_loaded_events().size(), 10, "all 10 sounds load")
+	check_eq(audio.get_loaded_events().size(), 12, "all 12 sounds load")
 	check(audio.has_event("hit_light") and audio.has_event("ultimate_storm"), "expected events exist")
 	check(audio.get_pool_size() >= 8, "audio uses a player pool")
 	check(audio.get_pitch_variation() > 0.0, "pitch variation configured")

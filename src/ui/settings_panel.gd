@@ -67,6 +67,7 @@ func _build() -> void:
 	_root.name = "Root"
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_STOP
+	_root.theme = UiTheme.get_theme()
 	add_child(_root)
 
 	var dim := ColorRect.new()
@@ -103,6 +104,7 @@ func _build() -> void:
 	title.text = "SETTINGS"
 	title.add_theme_color_override("font_color", PAPER)
 	title.add_theme_font_size_override("font_size", 28)
+	title.add_theme_font_override("font", UiTheme.title_font())
 	column.add_child(title)
 
 	var row := HBoxContainer.new()

@@ -192,11 +192,13 @@ func _build() -> void:
 	root.name = "Root"
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.theme = UiTheme.get_theme()
 	add_child(root)
 
 	_player_bar = _make_bar("PlayerBar", VOLT, false)
 	root.add_child(_player_bar)
 	_player_label = _make_label("PlayerLabel", "HP 100 / 100", false, 12.0)
+	_player_label.add_theme_font_override("font", UiTheme.bold_font())
 	root.add_child(_player_label)
 
 	_ult_bar = _make_bar("UltBar", FRACTURE, false)
@@ -212,6 +214,7 @@ func _build() -> void:
 
 	_wave_label = _make_label("WaveLabel", "WAVE 1 / 5", true, 12.0)
 	_wave_label.add_theme_font_size_override("font_size", 22)
+	_wave_label.add_theme_font_override("font", UiTheme.bold_font())
 	_wave_label.visible = false
 	root.add_child(_wave_label)
 	_hostile_label = _make_label("HostileLabel", "", true, 42.0)
@@ -241,6 +244,7 @@ func _build() -> void:
 		label.add_theme_color_override("font_outline_color", VOID)
 		label.add_theme_constant_override("outline_size", 6)
 		label.add_theme_font_size_override("font_size", 15)
+		label.add_theme_font_override("font", UiTheme.bold_font())
 		row.add_child(label)
 		_ability_labels[slot] = label
 

@@ -61,12 +61,15 @@ func _spawn_children() -> void:
 
 
 func _build_extras(visual: Node3D) -> void:
-	var blob := MeshInstance3D.new()
-	blob.name = "Blob"
 	var mesh := SphereMesh.new()
 	mesh.radius = _radius * 0.45
 	mesh.height = _radius * 0.9
-	blob.mesh = mesh
-	blob.position = Vector3(_radius * 0.7, _height * 0.55, 0.0)
-	blob.material_override = _make_accent_material(_warning_color, 0.4)
-	visual.add_child(blob)
+	mesh.radial_segments = 12
+	mesh.rings = 6
+	ToonFactory.add_mesh(visual, mesh, _warning_color, _warning_color, 0.9, 0.018, Vector3(_radius * 0.7, _height * 0.55, 0.0), Vector3.ZERO, ToonFactory.DEFAULT_OUTLINE_COLOR, "Blob")
+	var mesh_b := SphereMesh.new()
+	mesh_b.radius = _radius * 0.34
+	mesh_b.height = _radius * 0.68
+	mesh_b.radial_segments = 12
+	mesh_b.rings = 6
+	ToonFactory.add_mesh(visual, mesh_b, _warning_color, _warning_color, 0.9, 0.018, Vector3(-_radius * 0.65, _height * 0.72, 0.0), Vector3.ZERO, ToonFactory.DEFAULT_OUTLINE_COLOR, "BlobB")

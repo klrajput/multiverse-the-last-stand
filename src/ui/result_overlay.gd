@@ -62,6 +62,7 @@ func _build() -> void:
 	_root.name = "Root"
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_STOP
+	_root.theme = UiTheme.get_theme()
 	add_child(_root)
 
 	var dim := ColorRect.new()
@@ -99,6 +100,7 @@ func _build() -> void:
 	_title.text = "VICTORY"
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title.add_theme_font_size_override("font_size", 64)
+	_title.add_theme_font_override("font", UiTheme.title_font())
 	_title.add_theme_color_override("font_color", VOLT)
 	_title.add_theme_color_override("font_outline_color", VOID)
 	_title.add_theme_constant_override("outline_size", 10)

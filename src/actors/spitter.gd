@@ -30,12 +30,12 @@ func _think(_delta: float) -> void:
 
 
 func _build_extras(visual: Node3D) -> void:
-	var orb := MeshInstance3D.new()
-	orb.name = "Orb"
 	var mesh := SphereMesh.new()
 	mesh.radius = _radius * 0.55
 	mesh.height = _radius * 1.1
-	orb.mesh = mesh
-	orb.position = Vector3(0.0, _height + 0.2, 0.0)
-	orb.material_override = _make_accent_material(_warning_color, 0.8)
-	visual.add_child(orb)
+	mesh.radial_segments = 14
+	mesh.rings = 8
+	ToonFactory.add_mesh(visual, mesh, _warning_color, _warning_color, 1.2, 0.02, Vector3(0.0, _height + 0.2, 0.0), Vector3.ZERO, ToonFactory.DEFAULT_OUTLINE_COLOR, "Orb")
+	var snout := BoxMesh.new()
+	snout.size = Vector3(_radius * 0.5, _radius * 0.35, _radius * 0.7)
+	ToonFactory.add_mesh(visual, snout, _warning_color, _warning_color, 0.7, 0.016, Vector3(0.0, _height * 0.8, -_radius * 0.9), Vector3.ZERO, ToonFactory.DEFAULT_OUTLINE_COLOR, "Snout")

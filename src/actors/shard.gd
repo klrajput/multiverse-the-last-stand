@@ -12,12 +12,13 @@ func _think(_delta: float) -> void:
 
 
 func _build_extras(visual: Node3D) -> void:
-	var eye := MeshInstance3D.new()
-	eye.name = "Eye"
 	var mesh := SphereMesh.new()
-	mesh.radius = _radius * 0.3
-	mesh.height = _radius * 0.6
-	eye.mesh = mesh
-	eye.position = Vector3(0.0, _height * 0.78, -_radius * 0.85)
-	eye.material_override = _make_accent_material(_warning_color, 0.7)
-	visual.add_child(eye)
+	mesh.radius = _radius * 0.32
+	mesh.height = _radius * 0.64
+	mesh.radial_segments = 12
+	mesh.rings = 6
+	ToonFactory.add_mesh(visual, mesh, _warning_color, _warning_color, 1.1, 0.018, Vector3(0.0, _height * 0.78, -_radius * 0.85), Vector3.ZERO, ToonFactory.DEFAULT_OUTLINE_COLOR, "Eye")
+	# Top fin for a sharper rusher silhouette.
+	var fin := PrismMesh.new()
+	fin.size = Vector3(_radius * 0.5, _height * 0.5, _radius * 0.9)
+	ToonFactory.add_mesh(visual, fin, _warning_color, _warning_color, 0.5, 0.018, Vector3(0.0, _height * 0.95, _radius * 0.1), Vector3.ZERO, ToonFactory.DEFAULT_OUTLINE_COLOR, "Fin")

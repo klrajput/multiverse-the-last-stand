@@ -19,7 +19,7 @@ var _dead: bool = false
 var _death_left: float = 0.0
 var _radius: float = 0.5
 var _height: float = 1.6
-var _body_material: StandardMaterial3D
+var _body_material: ShaderMaterial
 var _base_color: Color = Color.WHITE
 var _flash_color: Color = Color.WHITE
 var _warning_color: Color = Color.RED
@@ -270,7 +270,9 @@ func _on_health_changed(_current: float, _maximum: float) -> void:
 	if _dead or _body_material == null:
 		return
 	_flash_left = float(_feel.get("hit_flash_duration", 0.08))
-	_body_material.albedo_color = _flash_color
+	_body_material.set_shader_parameter("base_color", _flash_color)
+	_body_material.set_shader_parameter("emission_color", _flash_color)
+	_body_material.set_shader_parameter("emission_energy", 1.4)
 
 
 func _on_died() -> void:
@@ -294,7 +296,9 @@ func _process(delta: float) -> void:
 	if _flash_left > 0.0:
 		_flash_left = maxf(0.0, _flash_left - delta)
 		if _flash_left <= 0.0 and _body_material != null:
-			_body_material.albedo_color = _base_color
+			_body_material.set_shader_parameter("base_color", _base_color)
+			_body_material.set_shader_parameter("emission_color", _warning_color)
+			_body_material.set_shader_parameter("emission_energy", 0.05)
 
 
 func _build_body() -> void:
@@ -314,8 +318,7 @@ func _build_body() -> void:
 	_base_color = Color.from_string(String(config["body_color"]), Color.MAGENTA)
 	_warning_color = Color.from_string(String(config["warning_color"]), Color.RED)
 	_flash_color = Color.from_string(String(_feel.get("hit_flash_color", "#FFFFFF")), Color.WHITE)
-	_body_material = StandardMaterial3D.new()
-	_body_material.albedo_color = _base_color
+	_body_material = ToonFactory.toon_material(_base_color, _warning_color, 0.05, 0.6, _warning_color)
 
 	var body := MeshInstance3D.new()
 	body.name = "Body"
@@ -325,6 +328,7 @@ func _build_body() -> void:
 	body.mesh = mesh
 	body.position = Vector3(0.0, _height * 0.5, 0.0)
 	body.material_override = _body_material
+	ToonFactory.add_outline_child(body, 0.028)
 	_visual.add_child(body)
 	_build_extras(_visual)
 
@@ -333,10 +337,5 @@ func _build_extras(_visual: Node3D) -> void:
 	pass
 
 
-func _make_accent_material(color: Color, emission_energy: float = 0.5) -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.emission_enabled = true
-	material.emission = color
-	material.emission_energy_multiplier = emission_energy
-	return material
+func _make_accent_material(color: Color, emission_energy: float = 0.5) -> ShaderMaterial:
+	return ToonFactory.toon_material(color, color, emission_energy, 0.8, Color.WHITE)

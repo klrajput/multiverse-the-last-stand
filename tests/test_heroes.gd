@@ -302,6 +302,26 @@ func test_hud_names_for_each_hero() -> void:
 		await _free()
 
 
+func test_ultimate_sounds_per_hero() -> void:
+	var audio := AudioManager.new()
+	_tree().root.add_child(audio)
+	await _tree().process_frame
+	var expected: Dictionary = {"volt": "ultimate_storm", "titan": "ultimate_charge", "phantom": "ultimate_shadow"}
+	for hero_id: String in expected:
+		var hero := Hero.new()
+		hero.hero_id = hero_id
+		_tree().root.add_child(hero)
+		await _tree().process_frame
+		EventBus.instance.ability_used.emit(hero, "ultimate")
+		check_eq(audio.last_event, String(expected[hero_id]), hero_id + " ultimate plays its own sound")
+		EventBus.instance.ability_used.emit(hero, "basic")
+		check(audio.last_event != String(expected[hero_id]), hero_id + " basic does not play the ultimate sound")
+		hero.queue_free()
+		await _tree().process_frame
+	audio.queue_free()
+	await _tree().process_frame
+
+
 func test_main_headless_autopicks_volt() -> void:
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	_tree().root.add_child(main)

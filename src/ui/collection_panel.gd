@@ -90,6 +90,7 @@ func _build() -> void:
 	_root.name = "Root"
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.theme = UiTheme.get_theme()
 	add_child(_root)
 
 	var dim := ColorRect.new()

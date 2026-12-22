@@ -105,7 +105,17 @@ func _on_damage_dealt(_target: Node, _amount: float, info: Dictionary) -> void:
 	play_event("hit_heavy" if heavy else "hit_light")
 
 
-func _on_ability_used(_hero: Node, slot: String) -> void:
+func _on_ability_used(hero: Node, slot: String) -> void:
+	if slot == "ultimate":
+		var event_name: String = "ultimate_storm"
+		if hero is Hero:
+			match (hero as Hero).hero_id:
+				"titan":
+					event_name = "ultimate_charge"
+				"phantom":
+					event_name = "ultimate_shadow"
+		play_event(event_name)
+		return
 	if SLOT_EVENTS.has(slot):
 		play_event(SLOT_EVENTS[slot])
 

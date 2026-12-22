@@ -30,21 +30,15 @@ func get_incoming_damage_scale(source: Node, _info: Dictionary) -> float:
 
 
 func _build_extras(visual: Node3D) -> void:
-	var shield := MeshInstance3D.new()
-	shield.name = "Shield"
 	var mesh := BoxMesh.new()
 	mesh.size = Vector3(_radius * 2.2, _height * 0.68, 0.14)
-	shield.mesh = mesh
-	shield.position = Vector3(0.0, _height * 0.55, -(_radius + 0.06))
-	shield.material_override = _make_accent_material(_warning_color, 0.35)
-	visual.add_child(shield)
-
-	var eye := MeshInstance3D.new()
-	eye.name = "Eye"
+	ToonFactory.add_mesh(visual, mesh, _warning_color, _warning_color, 0.35, 0.024, Vector3(0.0, _height * 0.55, -(_radius + 0.06)), Vector3.ZERO, ToonFactory.DEFAULT_OUTLINE_COLOR, "Shield")
+	var band := BoxMesh.new()
+	band.size = Vector3(_radius * 2.24, _height * 0.12, 0.18)
+	ToonFactory.add_mesh(visual, band, Color("#F7F4FF"), Color("#F7F4FF"), 0.3, 0.016, Vector3(0.0, _height * 0.62, -(_radius + 0.06)), Vector3.ZERO, ToonFactory.DEFAULT_OUTLINE_COLOR, "ShieldBand")
 	var eye_mesh := SphereMesh.new()
 	eye_mesh.radius = _radius * 0.22
 	eye_mesh.height = _radius * 0.44
-	eye.mesh = eye_mesh
-	eye.position = Vector3(0.0, _height * 0.85, -_radius * 0.8)
-	eye.material_override = _make_accent_material(Color("#F7F4FF"), 0.6)
-	visual.add_child(eye)
+	eye_mesh.radial_segments = 12
+	eye_mesh.rings = 6
+	ToonFactory.add_mesh(visual, eye_mesh, Color("#F7F4FF"), Color("#F7F4FF"), 0.8, 0.016, Vector3(0.0, _height * 0.85, -_radius * 0.8), Vector3.ZERO, ToonFactory.DEFAULT_OUTLINE_COLOR, "Eye")

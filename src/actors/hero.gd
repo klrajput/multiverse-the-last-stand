@@ -552,29 +552,10 @@ func _build_body() -> void:
 	var visual := Node3D.new()
 	visual.name = "Visual"
 	add_child(visual)
-
-	var mesh_instance := MeshInstance3D.new()
-	mesh_instance.name = "Body"
-	var mesh := CapsuleMesh.new()
-	mesh.radius = radius
-	mesh.height = height
-	mesh_instance.mesh = mesh
-	mesh_instance.position = Vector3(0.0, height * 0.5, 0.0)
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color.from_string(String(_stats.get("color", _movement["body_color"])), Color.MAGENTA)
-	mesh_instance.material_override = material
-	visual.add_child(mesh_instance)
-
-	var visor := MeshInstance3D.new()
-	visor.name = "Visor"
-	var visor_mesh := BoxMesh.new()
-	visor_mesh.size = _vec3(_movement["visor_size"])
-	visor.mesh = visor_mesh
-	visor.position = _vec3(_movement["visor_position"])
-	var visor_material := StandardMaterial3D.new()
-	visor_material.albedo_color = Color.from_string(String(_movement["visor_color"]), Color.MAGENTA)
-	visor.material_override = visor_material
-	visual.add_child(visor)
+	var hero_visual := HeroVisual.new()
+	hero_visual.name = "HeroVisual"
+	hero_visual.configure(self, hero_id)
+	visual.add_child(hero_visual)
 
 
 func _load_data(path: String, label: String) -> Dictionary:
