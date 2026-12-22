@@ -18,6 +18,18 @@ func can_activate() -> bool:
 	return owner_hero != null and owner_hero.is_ultimate_charged()
 
 
+func _reset() -> void:
+	_warning_left = 0.0
+	_storm_left = 0.0
+	_tick_left = 0.0
+	if _warning_shape != null:
+		_warning_shape.queue_free()
+		_warning_shape = null
+	if _storm_shape != null:
+		_storm_shape.queue_free()
+		_storm_shape = null
+
+
 func is_warning_active() -> bool:
 	return _warning_left > 0.0
 

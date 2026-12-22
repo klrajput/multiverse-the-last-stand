@@ -19,6 +19,11 @@ func _execute() -> void:
 	projectile.launch(owner_hero, start, direction, config)
 
 
+func _reset() -> void:
+	for projectile in _projectiles:
+		projectile.deactivate()
+
+
 func _acquire_projectile() -> Projectile:
 	for projectile in _projectiles:
 		if not projectile.active:

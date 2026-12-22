@@ -136,6 +136,38 @@ func spend_ultimate_charge() -> void:
 	_ultimate_charge = 0.0
 
 
+func apply_knockback(impulse: Vector3) -> void:
+	if _dead:
+		return
+	velocity.x += impulse.x
+	velocity.z += impulse.z
+	if impulse.y > 0.0:
+		velocity.y = maxf(velocity.y, impulse.y)
+
+
+func reset_for_new_run() -> void:
+	_dead = false
+	_command = InputCommand.new()
+	velocity = Vector3.ZERO
+	_dodge_time_left = 0.0
+	_dodge_cooldown_left = 0.0
+	_jump_buffer_left = 0.0
+	_coyote_left = 0.0
+	_ability_dash_time_left = 0.0
+	_ability_dash_speed = 0.0
+	_ultimate_charge = 0.0
+	rotation = Vector3.ZERO
+	if _movement.get("spawn_position") is Array:
+		var spawn: Array = _movement["spawn_position"]
+		position = Vector3(float(spawn[0]), float(spawn[1]), float(spawn[2]))
+	if _health != null:
+		_health.reset()
+	for slot in ABILITY_ORDER:
+		var ability: Ability = _abilities.get(slot) as Ability
+		if ability != null:
+			ability.reset()
+
+
 func get_aim_direction() -> Vector3:
 	return Vector3(-sin(camera_yaw), 0.0, -cos(camera_yaw)).normalized()
 

@@ -84,17 +84,19 @@ func test_dummy_dies_and_respawns() -> void:
 	await _free()
 
 
-func test_main_scene_attack_reaches_dummy_and_hud() -> void:
+func test_main_scene_attack_reaches_target() -> void:
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	_tree().root.add_child(main)
+	var dummy := TrainingDummy.new()
+	dummy.name = "TestDummy"
+	_tree().root.add_child(dummy)
 	for _i in 10:
 		await _tree().physics_frame
 	var hero := main.get_node_or_null("Hero") as Hero
-	var dummy := main.get_node_or_null("TrainingDummy") as TrainingDummy
-	var hud := main.get_node_or_null("Hud") as Hud
-	check(hero != null and dummy != null and hud != null, "main scene has hero, dummy and HUD")
-	if hero == null or dummy == null or hud == null:
+	check(hero != null, "main scene has hero")
+	if hero == null:
 		main.queue_free()
+		dummy.queue_free()
 		await _tree().process_frame
 		return
 	Input.action_press("move_forward")
@@ -108,9 +110,9 @@ func test_main_scene_attack_reaches_dummy_and_hud() -> void:
 		await _tree().physics_frame
 	Input.action_release("attack")
 	await _tree().process_frame
-	check(dummy.get_health().current_hp < dummy.get_health().max_hp, "attack via input hits dummy")
-	check(hud.get_bar_value("dummy") < dummy.get_health().max_hp, "HUD bar follows dummy damage")
+	check(dummy.get_health().current_hp < dummy.get_health().max_hp, "attack via input hits target")
 	main.queue_free()
+	dummy.queue_free()
 	await _tree().process_frame
 
 

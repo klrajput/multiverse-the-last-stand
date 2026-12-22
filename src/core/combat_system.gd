@@ -24,6 +24,8 @@ static func apply_damage(target: Node, amount: float, source: Node = null, info:
 	var combat: Dictionary = _get_combat_data()
 	var feel: Dictionary = _get_feel_data()
 	var damage_scale: float = float(info.get("damage_scale", 1.0))
+	if target.has_method("get_incoming_damage_scale"):
+		damage_scale *= float(target.get_incoming_damage_scale(source, info))
 	var dealt: float = health.apply_damage(amount * damage_scale)
 	if dealt <= 0.0:
 		return 0.0

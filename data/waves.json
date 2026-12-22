@@ -1,0 +1,42 @@
+{
+  "first_wave_delay": 2.0,
+  "intermission": 3.0,
+  "spawn_ring_inset": 2.5,
+  "min_spawn_distance_from_hero": 9.0,
+  "waves": [
+    {
+      "spawns": [
+        {"type": "shard", "count": 4, "delay": 0.0, "interval": 0.35}
+      ]
+    },
+    {
+      "spawns": [
+        {"type": "shard", "count": 4, "delay": 0.0, "interval": 0.35},
+        {"type": "spitter", "count": 2, "delay": 1.5, "interval": 0.6}
+      ]
+    },
+    {
+      "spawns": [
+        {"type": "shard", "count": 4, "delay": 0.0, "interval": 0.3},
+        {"type": "bulwark", "count": 2, "delay": 1.0, "interval": 0.8},
+        {"type": "splitter", "count": 2, "delay": 2.0, "interval": 0.6}
+      ]
+    },
+    {
+      "spawns": [
+        {"type": "shard", "count": 5, "delay": 0.0, "interval": 0.3},
+        {"type": "spitter", "count": 3, "delay": 1.0, "interval": 0.6},
+        {"type": "bulwark", "count": 2, "delay": 2.0, "interval": 0.8},
+        {"type": "splitter", "count": 2, "delay": 2.5, "interval": 0.6}
+      ]
+    },
+    {
+      "spawns": [
+        {"type": "shard", "count": 6, "delay": 0.0, "interval": 0.25},
+        {"type": "spitter", "count": 3, "delay": 0.8, "interval": 0.5},
+        {"type": "bulwark", "count": 3, "delay": 1.6, "interval": 0.7},
+        {"type": "splitter", "count": 3, "delay": 2.2, "interval": 0.5}
+      ]
+    }
+  ]
+}

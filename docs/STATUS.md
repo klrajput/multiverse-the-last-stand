@@ -1,16 +1,17 @@
 # Status
-Tasks: T00-T04 complete. Next: T05 Survival.
+Tasks: T00-T05 complete. Next: T06 Upgrade draft.
 
-## Done (T04)
-- 10 self-made CC0 SFX in assets/audio (tools/gen_sfx.py), logged in ASSETS.md; mapping/volumes in data/audio.json.
-- src/audio/audio_manager.gd: 12-player pool, EventBus-driven, random pitch +-6% per play; hits, abilities, jump/dodge, dummy death/respawn, unique ultimate storm sound.
-- src/fx/particle_pool.gd: 12 pooled CPUParticles3D bursts on every hit in the hero's colour; light/heavy configs in data/feel.json.
-- Camera shake (third_person_camera.gd): light/heavy/ultimate strengths, falloff, offset + roll; GameSettings.camera_shake_scale (0..1) turns it off.
-- src/ui/settings_panel.gd: Esc opens minimal Settings with Camera shake slider (0-100%), mouse release/recapture, player input frozen while open; HUD hint "Esc - SETTINGS".
-- src/ui/screen_crack.gd: procedural glass-crack overlay on ultimate; slow-mo 0.6 s at 0.35 scale (single player, real time, unified with hitstop); ultimate also shakes camera and plays unique sound.
-- Retained: same-frame attack response + 150 ms buffer, dodge i-frames, 0.8 s ultimate warning shape.
-- Tests: tests/test_juice.gd (5), main node checks updated; 36 total.
-- Screenshots: artifacts/t04_base.png, t04_hit.png, t04_ultimate_crack.png, t04_settings.png.
+## Done (T05)
+- data/enemies.json: 4 types (Shard rusher, Spitter ranged, Bulwark frontal shield, Splitter 2 children) + shared tuning; max 30 alive.
+- data/waves.json: 5 waves with spawn schedules, 2 s start delay, 3 s intermission, perimeter spawns >= 9 m from hero.
+- src/actors/enemy.gd base + shard.gd, spitter.gd, bulwark.gd, splitter.gd: steering, knockback/stun, hit flash, death, >=0.5 s WarningShape telegraphs, hero damage through CombatSystem.
+- CombatSystem: get_incoming_damage_scale hook; Bulwark front arc 110 deg takes 15% damage, back takes 100%.
+- src/modes/survival.gd: wave scheduling, intermissions, win/lose, in-place restart, alive tracking (events), ResultOverlay.
+- src/ui/result_overlay.gd: VICTORY/DEFEATED panel with large RUN AGAIN button; mouse released on finish, recaptured on restart.
+- HUD: WAVE n / 5 + HOSTILES / NEXT WAVE / ALL WAVES CLEARED / YOU FELL; dummy bar hidden when no dummy (TrainingDummy now test-only, out of main).
+- Hero: apply_knockback(), reset_for_new_run(); abilities reset on restart.
+- Tests: tests/test_survival.gd (9), updated test_attack/test_juice/test_skeleton; 45 total.
+- Screenshots: artifacts/t05_enemies.png, t05_telegraph.png, t05_defeat.png, t05_victory.png.
 
 ## Verify
 - godot --headless --path . --import
@@ -18,6 +19,7 @@ Tasks: T00-T04 complete. Next: T05 Survival.
 - godot --path . --windowed --resolution 1280x720   (Play)
 
 ## Known
-- Shake setting is in memory only (save is T11); Esc slider is keyboard-only until T10/T14 touch UI.
-- Screen-crack overlay is a procedural placeholder; the art pass is T08.
-- Audio output was not heard in automation; WAVs load and non-zero lengths are tested.
+- Spitter is a telegraphed ranged strike + red trace FX, not a physical pooled projectile.
+- Enemy art is placeholder primitives; real models/shaders are T08.
+- Wave 5 win/lose flow is tested with accelerated timings; full 5-wave data is validated separately.
+- No wave/win/lose audio yet; shake setting still in memory until T11.

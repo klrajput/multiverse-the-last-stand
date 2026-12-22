@@ -121,6 +121,9 @@ func test_main_scene_hit_feedback_and_settings() -> void:
 	GameSettings.reset_defaults()
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	_tree().root.add_child(main)
+	var dummy := TrainingDummy.new()
+	dummy.name = "JuiceTestDummy"
+	_tree().root.add_child(dummy)
 	for _i in 10:
 		await _tree().physics_frame
 	var hero := main.get_node_or_null("Hero") as Hero
@@ -180,5 +183,6 @@ func test_main_scene_hit_feedback_and_settings() -> void:
 	check(not panel.is_open(), "Esc closes the settings panel")
 
 	main.queue_free()
+	dummy.queue_free()
 	GameSettings.reset_defaults()
 	await _tree().process_frame

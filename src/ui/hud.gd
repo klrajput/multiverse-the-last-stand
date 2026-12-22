@@ -19,12 +19,15 @@ const BAR_HEIGHT: float = 26.0
 var _feel: Dictionary = {}
 var _hero: Hero
 var _dummy: TrainingDummy
+var _survival: SurvivalMode
 var _camera: Camera3D
 var _player_bar: ProgressBar
 var _ult_bar: ProgressBar
 var _dummy_bar: ProgressBar
 var _player_label: Label
 var _dummy_label: Label
+var _wave_label: Label
+var _hostile_label: Label
 var _ability_labels: Dictionary = {}
 var _numbers: Array[Dictionary] = []
 
@@ -42,6 +45,15 @@ func bind(hero: Hero, dummy: TrainingDummy, camera: Camera3D) -> void:
 	_hero = hero
 	_dummy = dummy
 	_camera = camera
+	if _dummy == null:
+		if _dummy_bar != null:
+			_dummy_bar.visible = false
+		if _dummy_label != null:
+			_dummy_label.visible = false
+
+
+func set_survival(mode: SurvivalMode) -> void:
+	_survival = mode
 
 
 func get_bar_value(which: String) -> float:
@@ -73,6 +85,8 @@ func _process(delta: float) -> void:
 			_player_label.text = "HP %d / %d" % [ceili(hero_health.current_hp), ceili(hero_health.max_hp)]
 		_update_abilities()
 	if _dummy != null and is_instance_valid(_dummy):
+		_dummy_bar.visible = true
+		_dummy_label.visible = true
 		var dummy_health: Health = _dummy.get_health()
 		if dummy_health != null:
 			_dummy_bar.max_value = dummy_health.max_hp
@@ -81,6 +95,17 @@ func _process(delta: float) -> void:
 				_dummy_label.text = "TRAINING DUMMY - RESPAWNING"
 			else:
 				_dummy_label.text = "TRAINING DUMMY %d / %d" % [ceili(dummy_health.current_hp), ceili(dummy_health.max_hp)]
+	else:
+		_dummy_bar.visible = false
+		_dummy_label.visible = false
+	if _survival != null and is_instance_valid(_survival):
+		_wave_label.visible = true
+		_hostile_label.visible = true
+		_wave_label.text = "WAVE %d / %d" % [_survival.get_wave_number(), _survival.get_wave_total()]
+		_hostile_label.text = _survival.get_phase_text()
+	else:
+		_wave_label.visible = false
+		_hostile_label.visible = false
 	_update_numbers(delta)
 
 
@@ -176,6 +201,14 @@ func _build() -> void:
 	root.add_child(_dummy_bar)
 	_dummy_label = _make_label("DummyLabel", "TRAINING DUMMY", true, 12.0)
 	root.add_child(_dummy_label)
+
+	_wave_label = _make_label("WaveLabel", "WAVE 1 / 5", true, 12.0)
+	_wave_label.add_theme_font_size_override("font_size", 22)
+	_wave_label.visible = false
+	root.add_child(_wave_label)
+	_hostile_label = _make_label("HostileLabel", "", true, 42.0)
+	_hostile_label.visible = false
+	root.add_child(_hostile_label)
 
 	var row := HBoxContainer.new()
 	row.name = "AbilityRow"

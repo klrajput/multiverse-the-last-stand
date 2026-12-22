@@ -1,13 +1,13 @@
 extends Node3D
-## Boot scene: builds the test arena, hero, camera and input provider in code.
+## Boot scene: builds the arena, hero, camera, HUD, feedback and Survival mode in code.
 
 const ARENA_DATA_PATH: String = "res://data/arena.json"
 const PLAYER_DATA_PATH: String = "res://data/player.json"
 const FEEL_DATA_PATH: String = "res://data/feel.json"
 
 var _feel: Dictionary = {}
+var _arena_data: Dictionary = {}
 var _hero: Hero
-var _dummy: TrainingDummy
 var _camera_rig: ThirdPersonCamera
 var _hud: Hud
 var _keyboard_provider: KeyboardMouseProvider
@@ -16,23 +16,27 @@ var _audio: AudioManager
 var _particle_pool: ParticlePool
 var _screen_crack: ScreenCrack
 var _settings_panel: SettingsPanel
+var _survival: SurvivalMode
+var _enemies_root: Node3D
 var _hitstop_end_ms: int = 0
 var _slowmo_end_ms: int = 0
 
 
 func _ready() -> void:
-	var arena_data: Dictionary = _load_json(ARENA_DATA_PATH, "arena")
+	_arena_data = _load_json(ARENA_DATA_PATH, "arena")
 	_feel = _load_json(FEEL_DATA_PATH, "feel")
-	_build_environment(arena_data)
-	_build_arena(arena_data)
+	_build_environment(_arena_data)
+	_build_arena(_arena_data)
 	_build_hero()
-	_build_dummy()
 	_build_camera()
 	_build_input()
 	_build_hud()
 	_build_feedback()
+	_build_survival()
 	EventBus.instance.damage_dealt.connect(_on_damage_dealt)
 	EventBus.instance.ability_used.connect(_on_ability_used)
+	EventBus.instance.game_finished.connect(_on_game_finished)
+	EventBus.instance.game_restarted.connect(_on_game_restarted)
 
 
 func _physics_process(delta: float) -> void:
@@ -51,6 +55,11 @@ func _physics_process(delta: float) -> void:
 	if _settings_panel != null and _settings_panel.is_open():
 		_hero.apply_command(InputCommand.new())
 		return
+	if _survival != null and not _survival.accepts_input():
+		_camera_rig.apply_look(Vector2.ZERO)
+		_hero.camera_yaw = _camera_rig.yaw
+		_hero.apply_command(InputCommand.new())
+		return
 	_camera_rig.apply_look(command.look)
 	_hero.camera_yaw = _camera_rig.yaw
 	_hero.apply_command(command)
@@ -60,12 +69,6 @@ func _build_hero() -> void:
 	_hero = Hero.new()
 	_hero.name = "Hero"
 	add_child(_hero)
-
-
-func _build_dummy() -> void:
-	_dummy = TrainingDummy.new()
-	_dummy.name = "TrainingDummy"
-	add_child(_dummy)
 
 
 func _build_camera() -> void:
@@ -79,7 +82,18 @@ func _build_hud() -> void:
 	_hud = Hud.new()
 	_hud.name = "Hud"
 	add_child(_hud)
-	_hud.bind(_hero, _dummy, _camera_rig.get_camera())
+	_hud.bind(_hero, null, _camera_rig.get_camera())
+
+
+func _build_survival() -> void:
+	_enemies_root = Node3D.new()
+	_enemies_root.name = "Enemies"
+	add_child(_enemies_root)
+	_survival = SurvivalMode.new()
+	_survival.name = "Survival"
+	add_child(_survival)
+	_survival.setup(_hero, _enemies_root, _arena_data)
+	_hud.set_survival(_survival)
 
 
 func _build_feedback() -> void:
@@ -141,6 +155,8 @@ func _on_damage_dealt(_target: Node, _amount: float, info: Dictionary) -> void:
 		var color: Color = Color.from_string(String(_feel.get("particle_default_color", "#FFE500")), Color.YELLOW)
 		if source is Hero:
 			color = (source as Hero).get_color()
+		elif source is Node and (source as Node).has_method("get_color"):
+			color = (source as Node).get_color()
 		var particle_config: Dictionary = _feel.get("particles", {})
 		var params: Dictionary = particle_config.get("heavy" if heavy else "light", {})
 		if not params.is_empty():
@@ -157,6 +173,16 @@ func _on_damage_dealt(_target: Node, _amount: float, info: Dictionary) -> void:
 		return
 	_hitstop_end_ms = maxi(_hitstop_end_ms, Time.get_ticks_msec() + int(hitstop * 1000.0))
 	_apply_time_scale()
+
+
+func _on_game_finished(_victory: bool) -> void:
+	if _keyboard_provider != null:
+		_keyboard_provider.release_mouse()
+
+
+func _on_game_restarted() -> void:
+	if _keyboard_provider != null and (_settings_panel == null or not _settings_panel.is_open()):
+		_keyboard_provider.capture_mouse()
 
 
 func _on_ability_used(_hero: Node, slot: String) -> void:

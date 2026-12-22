@@ -7,5 +7,8 @@ signal combatant_died(actor: Node)
 signal combatant_respawned(actor: Node)
 signal ability_used(hero: Node, slot: String)
 signal hero_action(hero: Node, action: String)
+signal enemy_spawned(enemy: Node)
+signal game_finished(victory: bool)
+signal game_restarted()
 
 static var instance: EventBus = EventBus.new()

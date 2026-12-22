@@ -27,6 +27,12 @@ func _execute() -> void:
 	_hit_targets.clear()
 
 
+func _reset() -> void:
+	_dashing = false
+	_dash_time_left = 0.0
+	_hit_targets.clear()
+
+
 func _update_state(delta: float) -> void:
 	if not _dashing:
 		return

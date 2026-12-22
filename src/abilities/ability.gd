@@ -44,6 +44,17 @@ func start_cooldown() -> void:
 	cooldown.start(float(config["cooldown"]))
 
 
+func reset() -> void:
+	cooldown.remaining = 0.0
+	cooldown.duration = 0.0
+	buffer_left = 0.0
+	_reset()
+
+
+func _reset() -> void:
+	pass
+
+
 func _execute() -> void:
 	pass
 
