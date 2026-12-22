@@ -301,6 +301,7 @@ func _spawn_enemy(type_name: String) -> void:
 	var enemy: Enemy = script.new() as Enemy
 	enemy.enemy_type = type_name
 	enemy.target = _hero
+	enemy.hero_target = _hero
 	_enemy_parent.add_child(enemy)
 	enemy.global_position = _pick_spawn_position()
 

@@ -53,6 +53,7 @@ func _spawn_children() -> void:
 		child.enemy_type = enemy_type
 		child.is_child = true
 		child.target = target
+		child.hero_target = hero_target
 		parent.add_child(child)
 		var offset: float = spread * (float(i) - float(count - 1) * 0.5)
 		child.global_position = global_position + side * offset

@@ -19,39 +19,46 @@ var _settings_panel: SettingsPanel
 var _survival: SurvivalMode
 var _enemies_root: Node3D
 var _run_options: Dictionary = {}
+var _hero_picker: HeroPicker
+var _run_started: bool = false
+var _requested_hero: String = ""
 var _hitstop_end_ms: int = 0
 var _slowmo_end_ms: int = 0
 
 
 func _ready() -> void:
-	_run_options = {"daily": OS.get_cmdline_user_args().has("--daily")}
+	var args: PackedStringArray = OS.get_cmdline_user_args()
+	_run_options = {"daily": args.has("--daily")}
+	for argument in args:
+		if argument.begins_with("--hero="):
+			_requested_hero = argument.trim_prefix("--hero=")
 	_arena_data = _load_json(ARENA_DATA_PATH, "arena")
 	_feel = _load_json(FEEL_DATA_PATH, "feel")
 	_build_environment(_arena_data)
 	_build_arena(_arena_data)
-	_build_hero()
-	_build_camera()
 	_build_input()
-	_build_hud()
 	_build_feedback()
-	_build_survival()
 	EventBus.instance.damage_dealt.connect(_on_damage_dealt)
 	EventBus.instance.ability_used.connect(_on_ability_used)
 	EventBus.instance.game_finished.connect(_on_game_finished)
 	EventBus.instance.game_restarted.connect(_on_game_restarted)
 	EventBus.instance.draft_opened.connect(_on_draft_opened)
 	EventBus.instance.draft_closed.connect(_on_draft_closed)
+	if _requested_hero != "":
+		_start_run(_requested_hero)
+	elif DisplayServer.get_name() == "headless":
+		_start_run("volt")
+	else:
+		_build_hero_picker()
 
 
 func _physics_process(delta: float) -> void:
-	if _hero == null or _camera_rig == null:
+	var command: InputCommand = _poll_command(delta)
+	if command == null:
 		return
-	var command: InputCommand
-	if _touch_provider != null:
-		command = _touch_provider.poll(delta)
-	elif _keyboard_provider != null:
-		command = _keyboard_provider.poll(delta)
-	else:
+	if _hero == null or _camera_rig == null:
+		if _hero_picker != null and _hero_picker.is_open():
+			_hero_picker.handle_command(command)
 		return
 	if command.pause and _settings_panel != null:
 		_toggle_settings()
@@ -71,8 +78,41 @@ func _physics_process(delta: float) -> void:
 	_hero.apply_command(command)
 
 
-func _build_hero() -> void:
+func _poll_command(delta: float) -> InputCommand:
+	if _touch_provider != null:
+		return _touch_provider.poll(delta)
+	if _keyboard_provider != null:
+		return _keyboard_provider.poll(delta)
+	return null
+
+
+func _build_hero_picker() -> void:
+	_hero_picker = HeroPicker.new()
+	_hero_picker.name = "HeroPicker"
+	add_child(_hero_picker)
+	_hero_picker.hero_selected.connect(_start_run)
+	_hero_picker.open()
+	if _keyboard_provider != null:
+		_keyboard_provider.release_mouse()
+
+
+func _start_run(selected_hero: String) -> void:
+	if _run_started:
+		return
+	_run_started = true
+	if _hero_picker != null:
+		_hero_picker.hide_picker()
+	_build_hero(selected_hero)
+	_build_camera()
+	_build_hud()
+	_build_survival()
+	if _keyboard_provider != null:
+		_keyboard_provider.capture_mouse()
+
+
+func _build_hero(selected_hero: String) -> void:
 	_hero = Hero.new()
+	_hero.hero_id = selected_hero
 	_hero.name = "Hero"
 	add_child(_hero)
 

@@ -82,7 +82,7 @@ func _process(delta: float) -> void:
 		if hero_health != null:
 			_player_bar.max_value = hero_health.max_hp
 			_player_bar.value = hero_health.current_hp
-			_player_label.text = "HP %d / %d" % [ceili(hero_health.current_hp), ceili(hero_health.max_hp)]
+			_player_label.text = "%s  HP %d / %d" % [_hero.get_display_name().to_upper(), ceili(hero_health.current_hp), ceili(hero_health.max_hp)]
 		_update_abilities()
 	if _dummy != null and is_instance_valid(_dummy):
 		_dummy_bar.visible = true
@@ -258,8 +258,8 @@ func _build() -> void:
 	hint.anchor_bottom = 1.0
 	hint.offset_left = -360.0
 	hint.offset_right = -BAR_MARGIN
-	hint.offset_top = -42.0
-	hint.offset_bottom = -18.0
+	hint.offset_top = -92.0
+	hint.offset_bottom = -68.0
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	root.add_child(hint)
 

@@ -8,15 +8,23 @@ const PLAYER_DATA_PATH: String = "res://data/player.json"
 const HEROES_DATA_PATH: String = "res://data/heroes.json"
 const COMBAT_DATA_PATH: String = "res://data/combat.json"
 const FEEL_DATA_PATH: String = "res://data/feel.json"
-const HERO_ID: String = "volt"
 const ABILITY_ORDER: Array[String] = ["basic", "special", "defensive", "ultimate"]
 const ABILITY_SCRIPTS: Dictionary = {
 	"arc_bolt": "res://src/abilities/arc_bolt.gd",
 	"chain_lightning": "res://src/abilities/chain_lightning.gd",
 	"static_dash": "res://src/abilities/static_dash.gd",
 	"city_block_storm": "res://src/abilities/city_block_storm.gd",
+	"titan_combo": "res://src/abilities/titan_combo.gd",
+	"ground_slam": "res://src/abilities/ground_slam.gd",
+	"plated_guard": "res://src/abilities/plated_guard.gd",
+	"unstoppable_charge": "res://src/abilities/unstoppable_charge.gd",
+	"twin_blades": "res://src/abilities/twin_blades.gd",
+	"blink_behind": "res://src/abilities/blink_behind.gd",
+	"decoy": "res://src/abilities/decoy_ability.gd",
+	"shadow_dimension": "res://src/abilities/shadow_dimension.gd",
 }
 
+var hero_id: String = "volt"
 var camera_yaw: float = 0.0
 
 var _movement: Dictionary = {}
@@ -32,11 +40,17 @@ var _dead: bool = false
 var _ultimate_charge: float = 0.0
 var _shield_hp: float = 0.0
 var _shield_time_left: float = 0.0
+var _iframe_time_left: float = 0.0
+var _guard_time_left: float = 0.0
+var _guard_scale: float = 1.0
+var _speed_bonus_multiplier: float = 1.0
+var _speed_bonus_time_left: float = 0.0
 
 var _ability_dash_direction: Vector3 = Vector3.ZERO
 var _ability_dash_speed: float = 0.0
 var _ability_dash_time_left: float = 0.0
 var _ability_dash_invulnerable: bool = false
+var _dash_exceptions: Array[Node] = []
 
 var _dodge_direction: Vector3 = Vector3.ZERO
 var _dodge_time_left: float = 0.0
@@ -50,8 +64,12 @@ func _ready() -> void:
 	if player_doc.get("movement") is Dictionary:
 		_movement = player_doc["movement"]
 	var heroes_doc: Dictionary = _load_data(HEROES_DATA_PATH, "heroes")
-	if heroes_doc.get(HERO_ID) is Dictionary:
-		_stats = heroes_doc[HERO_ID]
+	if heroes_doc.get(hero_id) is Dictionary:
+		_stats = heroes_doc[hero_id]
+	elif heroes_doc.get("volt") is Dictionary:
+		push_error("hero: unknown hero_id '" + hero_id + "', falling back to volt")
+		hero_id = "volt"
+		_stats = heroes_doc["volt"]
 	_combat = _load_data(COMBAT_DATA_PATH, "combat")
 	_feel = _load_data(FEEL_DATA_PATH, "feel")
 	if _movement.is_empty() or _stats.is_empty() or _combat.is_empty() or _feel.is_empty():
@@ -74,6 +92,10 @@ func apply_command(command: InputCommand) -> void:
 
 func get_stats() -> Dictionary:
 	return _stats
+
+
+func get_display_name() -> String:
+	return String(_stats.get("name", "Hero"))
 
 
 func get_color() -> Color:
@@ -166,9 +188,42 @@ func is_ability_dashing() -> bool:
 
 
 func is_invulnerable() -> bool:
+	if _iframe_time_left > 0.0:
+		return true
 	if _dodge_time_left > 0.0:
 		return true
 	return _ability_dash_time_left > 0.0 and _ability_dash_invulnerable
+
+
+func start_invulnerability(duration: float) -> void:
+	if duration > 0.0:
+		_iframe_time_left = maxf(_iframe_time_left, duration)
+
+
+func start_guard(duration: float, damage_scale: float) -> void:
+	if duration <= 0.0:
+		return
+	_guard_time_left = maxf(_guard_time_left, duration)
+	_guard_scale = minf(_guard_scale, clampf(damage_scale, 0.0, 1.0))
+
+
+func start_speed_boost(multiplier: float, duration: float) -> void:
+	if duration <= 0.0:
+		return
+	_speed_bonus_multiplier = maxf(_speed_bonus_multiplier, multiplier)
+	_speed_bonus_time_left = maxf(_speed_bonus_time_left, duration)
+
+
+func cancel_ability_dash() -> void:
+	_ability_dash_time_left = 0.0
+	_ability_dash_speed = 0.0
+	_clear_dash_exceptions()
+
+
+func get_incoming_damage_scale(_source: Node, _info: Dictionary) -> float:
+	if _guard_time_left > 0.0:
+		return _guard_scale
+	return 1.0
 
 
 func get_dodge_cooldown_left() -> float:
@@ -225,9 +280,15 @@ func reset_for_new_run() -> void:
 	_coyote_left = 0.0
 	_ability_dash_time_left = 0.0
 	_ability_dash_speed = 0.0
+	_clear_dash_exceptions()
 	_ultimate_charge = 0.0
 	_shield_hp = 0.0
 	_shield_time_left = 0.0
+	_iframe_time_left = 0.0
+	_guard_time_left = 0.0
+	_guard_scale = 1.0
+	_speed_bonus_multiplier = 1.0
+	_speed_bonus_time_left = 0.0
 	rotation = Vector3.ZERO
 	if _movement.get("spawn_position") is Array:
 		var spawn: Array = _movement["spawn_position"]
@@ -263,6 +324,25 @@ func start_ability_dash(direction: Vector3, speed: float, duration: float, invul
 	_ability_dash_invulnerable = invulnerable
 	velocity.x = _ability_dash_direction.x * speed
 	velocity.z = _ability_dash_direction.z * speed
+	_add_dash_exceptions()
+
+
+func _add_dash_exceptions() -> void:
+	_clear_dash_exceptions()
+	if not is_inside_tree():
+		return
+	for group_name in ["enemies", "training_dummies"]:
+		for body in get_tree().get_nodes_in_group(group_name):
+			if body is PhysicsBody3D and body != self:
+				add_collision_exception_with(body as PhysicsBody3D)
+				_dash_exceptions.append(body)
+
+
+func _clear_dash_exceptions() -> void:
+	for body in _dash_exceptions:
+		if is_instance_valid(body) and body is PhysicsBody3D:
+			remove_collision_exception_with(body as PhysicsBody3D)
+	_dash_exceptions.clear()
 
 
 func _physics_process(delta: float) -> void:
@@ -273,6 +353,16 @@ func _physics_process(delta: float) -> void:
 		_shield_time_left = maxf(0.0, _shield_time_left - delta)
 		if _shield_time_left <= 0.0:
 			_shield_hp = 0.0
+	if _iframe_time_left > 0.0:
+		_iframe_time_left = maxf(0.0, _iframe_time_left - delta)
+	if _guard_time_left > 0.0:
+		_guard_time_left = maxf(0.0, _guard_time_left - delta)
+		if _guard_time_left <= 0.0:
+			_guard_scale = 1.0
+	if _speed_bonus_time_left > 0.0:
+		_speed_bonus_time_left = maxf(0.0, _speed_bonus_time_left - delta)
+		if _speed_bonus_time_left <= 0.0:
+			_speed_bonus_multiplier = 1.0
 	_dodge_cooldown_left = maxf(0.0, _dodge_cooldown_left - delta)
 	if on_floor:
 		_coyote_left = float(_movement["coyote_time"])
@@ -291,12 +381,14 @@ func _physics_process(delta: float) -> void:
 		velocity.x = _ability_dash_direction.x * _ability_dash_speed
 		velocity.z = _ability_dash_direction.z * _ability_dash_speed
 		_ability_dash_time_left = maxf(0.0, _ability_dash_time_left - delta)
+		if _ability_dash_time_left <= 0.0:
+			_clear_dash_exceptions()
 	elif _dodge_time_left > 0.0:
 		velocity.x = _dodge_direction.x * float(_movement["dodge_speed"])
 		velocity.z = _dodge_direction.z * float(_movement["dodge_speed"])
 		_dodge_time_left = maxf(0.0, _dodge_time_left - delta)
 	else:
-		var target: Vector3 = wish * float(_stats["move_speed"]) * get_upgrade_stat("move_speed_multiplier")
+		var target: Vector3 = wish * float(_stats["move_speed"]) * get_upgrade_stat("move_speed_multiplier") * _speed_bonus_multiplier
 		var rate: float = float(_movement["ground_acceleration"]) if on_floor else float(_movement["air_acceleration"])
 		if on_floor and wish.is_zero_approx():
 			rate = float(_movement["friction"])
@@ -469,7 +561,7 @@ func _build_body() -> void:
 	mesh_instance.mesh = mesh
 	mesh_instance.position = Vector3(0.0, height * 0.5, 0.0)
 	var material := StandardMaterial3D.new()
-	material.albedo_color = Color.from_string(String(_movement["body_color"]), Color.MAGENTA)
+	material.albedo_color = Color.from_string(String(_stats.get("color", _movement["body_color"])), Color.MAGENTA)
 	mesh_instance.material_override = material
 	visual.add_child(mesh_instance)
 

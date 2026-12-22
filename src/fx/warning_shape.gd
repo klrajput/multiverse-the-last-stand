@@ -45,6 +45,7 @@ func show_circle(radius: float, duration: float, color: Color) -> void:
 	disc_mesh.height = 0.04
 	disc_mesh.radial_segments = 48
 	_disc.mesh = disc_mesh
+	_disc.position = Vector3(0.0, 0.06, 0.0)
 
 	var ring_mesh := TorusMesh.new()
 	ring_mesh.inner_radius = maxf(radius - 0.15, 0.01)
@@ -52,11 +53,36 @@ func show_circle(radius: float, duration: float, color: Color) -> void:
 	ring_mesh.rings = 48
 	ring_mesh.ring_segments = 6
 	_ring.mesh = ring_mesh
+	_ring.position = Vector3(0.0, 0.09, 0.0)
 
 	_disc_material.albedo_color = Color(color.r, color.g, color.b, 0.22)
 	_disc_material.emission = color
 	_ring_material.albedo_color = Color(color.r, color.g, color.b, 0.95)
 	_ring_material.emission = color
+
+
+func show_rect(length: float, width: float, duration: float, color: Color) -> void:
+	if _disc == null:
+		_ready()
+	visible = true
+	_age = 0.0
+	_time_left = duration
+	_active = duration > 0.0
+
+	var outer := BoxMesh.new()
+	outer.size = Vector3(width + 0.3, 0.03, length + 0.3)
+	_ring.mesh = outer
+	_ring.position = Vector3(0.0, 0.05, -length * 0.5)
+
+	var inner := BoxMesh.new()
+	inner.size = Vector3(width, 0.04, length)
+	_disc.mesh = inner
+	_disc.position = Vector3(0.0, 0.075, -length * 0.5)
+
+	_ring_material.albedo_color = Color(color.r, color.g, color.b, 0.9)
+	_ring_material.emission = color
+	_disc_material.albedo_color = Color(color.r, color.g, color.b, 0.18)
+	_disc_material.emission = color
 
 
 func hide_shape() -> void:

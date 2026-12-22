@@ -8,7 +8,8 @@ const ENEMIES_DATA_PATH: String = "res://data/enemies.json"
 const FEEL_DATA_PATH: String = "res://data/feel.json"
 
 var enemy_type: String = ""
-var target: Hero
+var target: Node3D
+var hero_target: Hero
 var config: Dictionary = {}
 
 var _global_config: Dictionary = {}
@@ -51,6 +52,10 @@ func _ready() -> void:
 	if feel_parsed is Dictionary:
 		_feel = feel_parsed
 	_configure()
+	if target != null and target is Hero and hero_target == null:
+		hero_target = target
+	if target == null:
+		target = hero_target
 	collision_layer = CollisionLayers.COMBATANT
 	collision_mask = CollisionLayers.WORLD
 	_build_body()
@@ -128,6 +133,7 @@ func _physics_process(delta: float) -> void:
 	_attack_cooldown.tick(delta)
 	_stun_left = maxf(0.0, _stun_left - delta)
 	_move_dir = Vector3.ZERO
+	_update_target()
 
 	var busy: bool = false
 	if _telegraph_total > 0.0:
@@ -208,8 +214,34 @@ func _spawn_ranged_trace() -> void:
 	fx.setup(from, to, _warning_color, 0.16)
 
 
+func _update_target() -> void:
+	var decoy: Node3D = _find_decoy()
+	if decoy != null:
+		target = decoy
+		return
+	if target == null or not is_instance_valid(target) or (target.has_method("is_dead") and target.is_dead()):
+		if hero_target != null and is_instance_valid(hero_target) and not hero_target.is_dead():
+			target = hero_target
+
+
+func _find_decoy() -> Node3D:
+	var tree := get_tree()
+	if tree == null:
+		return null
+	for node in tree.get_nodes_in_group("decoys"):
+		if node is Node3D and is_instance_valid(node):
+			if node.has_method("is_dead") and node.is_dead():
+				continue
+			return node as Node3D
+	return null
+
+
 func _target_alive() -> bool:
-	return target != null and is_instance_valid(target) and not target.is_dead()
+	if target == null or not is_instance_valid(target):
+		return false
+	if target.has_method("is_dead") and target.is_dead():
+		return false
+	return true
 
 
 func _direction_to_target() -> Vector3:

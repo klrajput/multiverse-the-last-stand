@@ -1,26 +1,23 @@
 # Status
-Tasks: T00-T06 complete. Next: T07 Titan and Phantom.
+Tasks: T00-T07 complete. Next: T08 Look.
 
-## Done (T06)
-- data/upgrades.json: 12 upgrades from docs/02 + 3 fusions; draft_count 3.
-- Fusions: Storm Herald (extra_projectile + chain_target), Supernova Guard (shield_after_dash + cooldown), Eternal Tempest (ult_charge + damage).
-- src/core/run_upgrades.gd: owned list, stat aggregation, seeded 3-choice draft rolls, fusion detection, reset.
-- Upgrade effects: +15% dmg, +20% speed, -12% cooldowns, +25 max HP, +1 arc bolt (spread), chain +1 target, 4% lifesteal, burn 2x2 over 1 s (BurnEffect), +50% knockback, +25% ult charge, 15 HP / 3 s shield after Static Dash, 10% crit x1.5 (crit numbers styled in HUD).
-- Fusion effects: Storm Herald = chain +2 targets & +40% dmg; Supernova Guard = dash radius/dmg +50% & shield x2; Eternal Tempest = storm radius +25%, duration +50%, dmg +25%.
-- Flow: wave cleared -> draft (player frozen, mouse released) -> pick card (click or 1/2/3) -> fusion reveal (CONTINUE) if any -> 3 s intermission. 4 drafts/run; restart resets build.
-- src/ui/upgrade_draft.gd, src/ui/collection_panel.gd; HUD hint "Tab - COLLECTION"; ResultOverlay gains a DAILY RIFT button.
-- Seeded Daily Rift (src/core/daily_rift.gd): YYYYMMDD seed, deterministic spawns/drafts/crit, in-memory best per seed; start with `-- --daily` or DAILY RIFT on the result screen; HUD shows DAILY - WAVE n/5 and BEST.
-- Input: added collection (Tab), choice_1..3 (1/2/3) actions + InputCommand fields.
-- Tests: tests/test_upgrades.gd (19); updated test_input / test_skeleton / test_survival; 65 total.
-- Screenshots: artifacts/t06_draft.png, t06_fusion.png, t06_collection.png, t06_daily.png.
+## Done (T07)
+- data/heroes.json: added Titan (HP 180, DMG 12, SPEED 4) and Phantom (HP 90, DMG 11, SPEED 10) with 4 abilities each. Hero capsule uses the hero colour.
+- Eight new abilities on the shared Ability base: Titan Combo (12/12/18, 0.9 s reset), Ground Slam (20 dmg, 3.6 m, stun), Plated Guard (40 shield, 50% damage taken for 3 s), Unstoppable Charge (0.5 s lane warning, 14 m invulnerable dash, 30 dmg); Phantom Twin Blades (2 hits, 11 total), Blink Behind (teleport behind nearest target, 16 dmg + stun + i-frames), Decoy (30 HP, 4 s taunt, no hurtbox), Shadow Dimension (0.5 s warning, 2.4 s invulnerable + 1.5x speed + 3.2 m DoT aura).
+- Ability base helpers (_query_targets, _deal_area_damage), WarningShape.show_rect for lane telegraphs, src/actors/decoy.gd, Enemy retargeting to decoys (falls back to hero when the decoy dies).
+- Hero: selectable hero_id, i-frames / guard / speed-boost buffs, get_incoming_damage_scale guard hook, display name; ability dashes pass through enemies and dummies via collision exceptions.
+- src/ui/hero_picker.gd: launch hero picker (cards, click or 1/2/3); skipped in headless tests and with `--hero=volt|titan|phantom`; main now starts the run after the pick.
+- HUD shows hero name and that hero's ability names; hint moved above the ability row.
+- Tests: tests/test_heroes.gd (13); 78 total.
+- Screenshots: artifacts/t07_picker.png, t07_titan.png, t07_titan_slam.png, t07_titan_ult.png, t07_phantom.png.
 
 ## Verify
 - godot --headless --path . --import
 - godot --headless --path . --script tests/run_tests.gd
-- godot --path . --windowed --resolution 1280x720   (Play; add `-- --daily` for Daily Rift)
+- godot --path . --windowed --resolution 1280x720   (pick a hero; or `-- --hero=titan`)
 
 ## Known
-- Daily bests and collection are in memory / in-run only; versioned save + collection page are T11.
-- Fusion effects are logic/stat transforms; bespoke fusion VFX are not added (T08).
-- Burn refreshes per target instead of stacking.
-- Fusions need an exact pair; after wave 1 there are 4 drafts for 12 upgrades, so not every run reaches one.
+- Hero models are still placeholder capsules (T08 art pass) and abilities share a few generic VFX; per-hero ultimate sounds are not split yet.
+- All ultimates currently trigger the same screen-crack overlay and storm sound.
+- Hero picker is launch-only (T10 main menu); Run Again keeps the chosen hero.
+- Decoy taunts all enemies globally; Blink clamps teleports to the arena bounds from config.

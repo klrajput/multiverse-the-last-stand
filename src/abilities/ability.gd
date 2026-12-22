@@ -7,6 +7,8 @@ extends Node
 var owner_hero: Hero
 var config: Dictionary = {}
 var slot: String = ""
+const AREA_HITS_LIMIT: int = 32
+
 var cooldown: Cooldown = Cooldown.new()
 var buffer_left: float = 0.0
 
@@ -60,6 +62,46 @@ func _reset() -> void:
 
 func _execute() -> void:
 	pass
+
+
+func _query_targets(center: Vector3, radius: float) -> Array[Node]:
+	var targets: Array[Node] = []
+	if owner_hero == null:
+		return targets
+	var space := owner_hero.get_world_3d().direct_space_state
+	if space == null:
+		return targets
+	var shape := SphereShape3D.new()
+	shape.radius = radius
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = shape
+	query.transform = Transform3D(Basis.IDENTITY, center)
+	query.collision_mask = CollisionLayers.HURTBOX
+	query.exclude = [owner_hero.get_rid()]
+	var hits: Array = space.intersect_shape(query, AREA_HITS_LIMIT)
+	for hit: Dictionary in hits:
+		var collider: Variant = hit["collider"]
+		if not (collider is Node):
+			continue
+		var node := collider as Node
+		if node is Hero:
+			continue
+		if node.has_method("get_health") and not (node in targets):
+			targets.append(node)
+	return targets
+
+
+func _deal_area_damage(center: Vector3, radius: float, damage: float, knockback: float, knockback_up: float, stun: float, hitstop: float, attack_name: String) -> int:
+	var targets: Array[Node] = _query_targets(center, radius)
+	for target in targets:
+		CombatSystem.apply_damage(target, damage, owner_hero, {
+			"knockback": knockback,
+			"knockback_up": knockback_up,
+			"stun": stun,
+			"hitstop": hitstop,
+			"attack": attack_name,
+		})
+	return targets.size()
 
 
 func _update_state(_delta: float) -> void:

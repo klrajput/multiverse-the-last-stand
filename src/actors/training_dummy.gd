@@ -22,6 +22,7 @@ var _visual: Node3D
 
 
 func _ready() -> void:
+	add_to_group("training_dummies")
 	_combat = _load_data(COMBAT_DATA_PATH, "combat")
 	_feel = _load_data(FEEL_DATA_PATH, "feel")
 	if _combat.is_empty() or _feel.is_empty():
