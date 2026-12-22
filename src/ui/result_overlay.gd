@@ -49,6 +49,10 @@ func get_title_text() -> String:
 	return _title.text
 
 
+func get_subtitle_text() -> String:
+	return _subtitle.text
+
+
 func _on_button_pressed() -> void:
 	restart_requested.emit()
 

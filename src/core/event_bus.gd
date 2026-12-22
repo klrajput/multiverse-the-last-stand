@@ -13,5 +13,8 @@ signal game_restarted()
 signal draft_opened()
 signal draft_closed()
 signal fusion_unlocked(fusion_id: String)
+signal boss_spawned(boss: Node)
+signal boss_phase_changed(phase: int)
+signal boss_defeated()
 
 static var instance: EventBus = EventBus.new()

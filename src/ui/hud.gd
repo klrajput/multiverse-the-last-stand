@@ -30,6 +30,8 @@ var _wave_label: Label
 var _hostile_label: Label
 var _ability_labels: Dictionary = {}
 var _numbers: Array[Dictionary] = []
+var _boss: Node
+var _boss_bar: BossBar
 
 
 func _ready() -> void:
@@ -39,6 +41,11 @@ func _ready() -> void:
 		_feel = parsed
 	_build()
 	EventBus.instance.damage_dealt.connect(_on_damage_dealt)
+	EventBus.instance.boss_spawned.connect(_on_boss_spawned)
+	EventBus.instance.boss_phase_changed.connect(_on_boss_phase_changed)
+	EventBus.instance.boss_defeated.connect(_on_boss_defeated)
+	EventBus.instance.game_restarted.connect(_on_run_reset)
+	EventBus.instance.game_finished.connect(_on_game_finished)
 
 
 func bind(hero: Hero, dummy: TrainingDummy, camera: Camera3D) -> void:
@@ -76,6 +83,61 @@ func get_ability_text(slot: String) -> String:
 	return ""
 
 
+func get_boss_bar() -> BossBar:
+	return _boss_bar
+
+
+func is_boss_bar_visible() -> bool:
+	return _boss_bar != null and _boss_bar.is_shown()
+
+
+func _on_boss_spawned(boss: Node) -> void:
+	_boss = boss
+	if _boss_bar != null and _boss != null and is_instance_valid(_boss):
+		_boss_bar.show_boss(String(_boss.get_boss_name()))
+		_update_boss_bar()
+
+
+func _on_boss_phase_changed(_phase: int) -> void:
+	if _boss_bar != null:
+		_boss_bar.flash_phase()
+	_update_boss_bar()
+
+
+func _on_boss_defeated() -> void:
+	_boss = null
+	if _boss_bar != null:
+		_boss_bar.hide_boss()
+
+
+func _on_run_reset() -> void:
+	_on_boss_defeated()
+
+
+func _on_game_finished(_victory: bool) -> void:
+	_on_boss_defeated()
+
+
+func _update_boss_bar() -> void:
+	if _boss == null or not is_instance_valid(_boss) or _boss_bar == null:
+		return
+	if not _boss.has_method("get_health"):
+		return
+	var boss_health: Health = _boss.get_health()
+	if boss_health == null:
+		return
+	_boss_bar.update_boss(
+		boss_health.current_hp,
+		boss_health.max_hp,
+		int(_boss.get_phase()),
+		int(_boss.get_phase_count()),
+		String(_boss.get_phase_name()),
+		_boss.get_phase_color() as Color,
+		bool(_boss.is_enraged()),
+		_boss.get_phase_thresholds()
+	)
+
+
 func _process(delta: float) -> void:
 	if _hero != null and is_instance_valid(_hero):
 		var hero_health: Health = _hero.get_health()
@@ -101,7 +163,9 @@ func _process(delta: float) -> void:
 	if _survival != null and is_instance_valid(_survival):
 		_wave_label.visible = true
 		_hostile_label.visible = true
-		if _survival.is_daily():
+		if _survival.is_boss_phase():
+			_wave_label.text = "DAILY · FINAL BOSS" if _survival.is_daily() else "FINAL BOSS"
+		elif _survival.is_daily():
 			_wave_label.text = "DAILY · WAVE %d / %d" % [_survival.get_wave_number(), _survival.get_wave_total()]
 		else:
 			_wave_label.text = "WAVE %d / %d" % [_survival.get_wave_number(), _survival.get_wave_total()]
@@ -109,6 +173,7 @@ func _process(delta: float) -> void:
 	else:
 		_wave_label.visible = false
 		_hostile_label.visible = false
+	_update_boss_bar()
 	_update_numbers(delta)
 
 
@@ -266,6 +331,10 @@ func _build() -> void:
 	hint.offset_bottom = -68.0
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	root.add_child(hint)
+
+	_boss_bar = BossBar.new()
+	_boss_bar.name = "BossBar"
+	root.add_child(_boss_bar)
 
 
 func _make_bar(node_name: String, fill_color: Color, right_anchored: bool) -> ProgressBar:

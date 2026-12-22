@@ -136,8 +136,11 @@ func test_survival_win_flow_and_restart() -> void:
 	check(mode.accepts_input(), "survival accepts input while running")
 	check_eq(mode.get_wave_total(), 5, "mode reads 5 waves")
 	var draft_count: int = 0
+	var boss_seen: bool = false
 	for _i in 900:
 		await _tree().physics_frame
+		if mode.get_phase() == "victory":
+			break
 		if mode.get_phase() == "draft":
 			draft_count += 1
 			var choices: Array[Dictionary] = mode.get_draft_choices()
@@ -151,19 +154,21 @@ func test_survival_win_flow_and_restart() -> void:
 				mode.handle_ui_command(_choice_command(1))
 				await _tree().physics_frame
 			continue
+		if mode.get_phase() == "boss" and mode.get_boss() != null:
+			boss_seen = true
 		for enemy in _tree().get_nodes_in_group("enemies"):
 			CombatSystem.apply_damage(enemy as Node, 999.0, _hero, {"knockback": 0.0})
-		if mode.get_phase() == "victory":
-			break
-	check_eq(mode.get_phase(), "victory", "clearing 5 waves wins")
+	check_eq(mode.get_phase(), "victory", "clearing 5 waves and the Void Beast wins")
 	check_eq(mode.get_wave_index(), 4, "wave 5 was the last wave")
-	check_eq(draft_count, 4, "one upgrade draft after each of waves 1-4")
-	check_eq(mode.get_upgrades().get_owned_ids().size(), 4, "one upgrade picked per draft")
+	check(boss_seen, "Void Beast spawns after wave 5")
+	check_eq(draft_count, 5, "one upgrade draft after each of waves 1-5")
+	check_eq(mode.get_upgrades().get_owned_ids().size(), 5, "one upgrade picked per draft")
 	check(not mode.accepts_input(), "input stops after victory")
 	var overlay: ResultOverlay = mode.get_overlay()
 	check(overlay != null and overlay.is_shown(), "victory overlay is shown")
 	if overlay != null:
 		check_eq(overlay.get_title_text(), "VICTORY", "victory title")
+		check(overlay.get_subtitle_text().contains("Void Beast"), "victory names the boss kill")
 		var button := overlay.get_node_or_null("Root/Center/Panel/Column/RunAgain") as Button
 		check(button != null, "Run again button exists")
 		if button != null:

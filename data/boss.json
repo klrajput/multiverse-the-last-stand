@@ -1,0 +1,72 @@
+{
+  "name": "VOID BEAST",
+  "hp": 750.0,
+  "move_speed": 2.2,
+  "turn_speed": 3.5,
+  "acceleration": 10.0,
+  "body_radius": 1.5,
+  "body_height": 3.4,
+  "body_color": "#1B0F3B",
+  "warning_color": "#FFB000",
+  "damage": 22.0,
+  "attack_cooldown": 2.2,
+  "intro_delay": 1.4,
+  "first_attack_delay": 1.3,
+  "phase_transition_delay": 0.9,
+  "phase_thresholds": [1.0, 0.75, 0.5, 0.25],
+  "phase_colors": ["#FFB000", "#FF8A00", "#B44CFF", "#FF2B4A"],
+  "phase_names": ["GROUND STRIKES", "SUMMONS", "ENERGY ZONES", "ENRAGED"],
+  "enrage": {"warning_scale": 0.82, "speed_scale": 1.25},
+  "keep_distance": 8.0,
+  "retreat_distance": 4.6,
+  "strafe_factor": 0.38,
+  "arena_inset": 3.0,
+  "spawn_position": [0.0, 0.05, -1.5],
+  "seed": 4242,
+  "cycles": {
+    "1": ["ground_strikes"],
+    "2": ["ground_strikes", "summon"],
+    "3": ["ground_strikes", "summon", "energy_zones"],
+    "4": ["ground_strikes", "energy_zones", "summon", "ground_strikes", "energy_zones"]
+  },
+  "attacks": {
+    "ground_strikes": {
+      "warning_time": 0.9,
+      "radius": 2.4,
+      "damage": 22.0,
+      "count": 3,
+      "count_enraged": 5,
+      "interval": 0.22,
+      "spread": 2.8,
+      "knockback": 5.0,
+      "knockback_up": 2.0,
+      "stun": 0.25,
+      "recovery": 2.2,
+      "enraged_recovery": 1.4
+    },
+    "summon": {
+      "warning_time": 1.15,
+      "radius": 1.6,
+      "count": 2,
+      "count_enraged": 4,
+      "types": ["shard", "spitter", "shard", "spitter"],
+      "spread": 3.4,
+      "max_adds": 6,
+      "recovery": 3.4,
+      "enraged_recovery": 2.2
+    },
+    "energy_zones": {
+      "warning_time": 1.0,
+      "radius": 3.0,
+      "damage": 9.0,
+      "tick_interval": 0.55,
+      "duration": 3.2,
+      "count": 3,
+      "count_enraged": 4,
+      "spread": 4.6,
+      "hitstop": 0.0,
+      "recovery": 2.8,
+      "enraged_recovery": 1.9
+    }
+  }
+}

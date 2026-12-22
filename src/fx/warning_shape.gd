@@ -10,6 +10,7 @@ var _ring_material: StandardMaterial3D
 var _time_left: float = 0.0
 var _age: float = 0.0
 var _active: bool = false
+var _active_look: bool = false
 
 
 func _ready() -> void:
@@ -38,6 +39,7 @@ func show_circle(radius: float, duration: float, color: Color) -> void:
 	_age = 0.0
 	_time_left = duration
 	_active = duration > 0.0
+	_active_look = false
 
 	var disc_mesh := CylinderMesh.new()
 	disc_mesh.top_radius = radius
@@ -68,6 +70,7 @@ func show_rect(length: float, width: float, duration: float, color: Color) -> vo
 	_age = 0.0
 	_time_left = duration
 	_active = duration > 0.0
+	_active_look = false
 
 	var outer := BoxMesh.new()
 	outer.size = Vector3(width + 0.3, 0.03, length + 0.3)
@@ -85,6 +88,12 @@ func show_rect(length: float, width: float, duration: float, color: Color) -> vo
 	_disc_material.emission = color
 
 
+func set_active_look(active: bool) -> void:
+	_active_look = active
+	if _ring_material != null:
+		_ring_material.emission_energy_multiplier = 2.4 if active else 1.2
+
+
 func hide_shape() -> void:
 	_active = false
 	visible = false
@@ -95,7 +104,10 @@ func _process(delta: float) -> void:
 		return
 	_age += delta
 	var pulse: float = 0.5 + 0.5 * sin(_age * 14.0)
-	_disc_material.albedo_color.a = 0.16 + 0.12 * pulse
+	if _active_look:
+		_disc_material.albedo_color.a = 0.3 + 0.16 * pulse
+	else:
+		_disc_material.albedo_color.a = 0.16 + 0.12 * pulse
 	if _active:
 		_time_left -= delta
 		if _time_left <= 0.0:

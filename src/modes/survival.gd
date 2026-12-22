@@ -5,6 +5,8 @@ extends Node
 
 const WAVES_DATA_PATH: String = "res://data/waves.json"
 const ENEMIES_DATA_PATH: String = "res://data/enemies.json"
+const BOSS_DATA_PATH: String = "res://data/boss.json"
+const BOSS_SCRIPT_PATH: String = "res://src/actors/void_beast.gd"
 const ENEMY_SCRIPTS: Dictionary = {
 	"shard": "res://src/actors/shard.gd",
 	"spitter": "res://src/actors/spitter.gd",
@@ -36,6 +38,10 @@ var _run_seed: int = 0
 var _fixed_seed: int = 0
 var _reveal_active: bool = false
 var _draft_wave_number: int = 0
+var _boss_data: Dictionary = {}
+var _boss: VoidBeast
+var _boss_pending: bool = false
+var _boss_after_draft: bool = false
 
 
 func setup(hero: Hero, enemy_parent: Node3D, arena_data: Dictionary, waves_override: Dictionary = {}, run_options: Dictionary = {}) -> void:
@@ -44,6 +50,7 @@ func setup(hero: Hero, enemy_parent: Node3D, arena_data: Dictionary, waves_overr
 	_arena_data = arena_data
 	_waves_data = _load_json(WAVES_DATA_PATH, "waves")
 	_enemies_data = _load_json(ENEMIES_DATA_PATH, "enemies")
+	_boss_data = _load_json(BOSS_DATA_PATH, "boss")
 	if not waves_override.is_empty():
 		_waves_data = waves_override
 	_max_alive = int(_enemies_data.get("max_alive", 30))
@@ -87,7 +94,21 @@ func setup(hero: Hero, enemy_parent: Node3D, arena_data: Dictionary, waves_overr
 
 
 func accepts_input() -> bool:
-	return _phase == "intermission" or _phase == "combat"
+	return _phase == "intermission" or _phase == "combat" or _phase == "boss"
+
+
+func is_boss_phase() -> bool:
+	return _phase == "boss"
+
+
+func is_boss_pending() -> bool:
+	return _boss_pending
+
+
+func get_boss() -> VoidBeast:
+	if _boss != null and is_instance_valid(_boss):
+		return _boss
+	return null
 
 
 func is_drafting() -> bool:
@@ -158,6 +179,15 @@ func get_phase_text() -> String:
 			text = "HOSTILES %d" % _enemies_alive
 		"draft":
 			text = "CHOOSE AN UPGRADE"
+		"boss":
+			var boss: VoidBeast = get_boss()
+			if boss != null:
+				if boss.is_enraged():
+					text = "ENRAGED · PHASE %d / %d" % [boss.get_phase(), boss.get_phase_count()]
+				else:
+					text = "PHASE %d / %d · %s" % [boss.get_phase(), boss.get_phase_count(), boss.get_phase_name()]
+			else:
+				text = "THE VOID BEAST AWAKENS"
 		"victory":
 			text = "ALL WAVES CLEARED"
 		"defeat":
@@ -206,6 +236,9 @@ func _restart_common() -> void:
 	_wave_index = -1
 	_wave_elapsed = 0.0
 	_reveal_active = false
+	_boss = null
+	_boss_pending = false
+	_boss_after_draft = false
 	if _draft_ui != null:
 		_draft_ui.hide_all()
 	if _collection_panel != null:
@@ -246,6 +279,10 @@ func _physics_process(delta: float) -> void:
 			_spawn_due()
 			if _pending_spawns.is_empty() and _enemies_alive <= 0:
 				_on_wave_cleared()
+		"boss":
+			_timer -= delta
+			if _boss_pending and _timer <= 0.0:
+				_spawn_boss()
 		_:
 			pass
 
@@ -260,7 +297,7 @@ func _start_next_wave() -> void:
 	var waves: Array = _waves_data.get("waves", [])
 	_wave_index += 1
 	if _wave_index >= waves.size():
-		_win()
+		_start_boss()
 		return
 	var wave: Dictionary = waves[_wave_index]
 	_build_spawn_queue(wave)
@@ -344,10 +381,79 @@ func _perimeter_point(half_x: float, half_z: float) -> Vector3:
 
 func _on_wave_cleared() -> void:
 	var waves: Array = _waves_data.get("waves", [])
-	if _wave_index >= waves.size() - 1:
-		_win()
-	else:
-		_open_draft()
+	_boss_after_draft = _wave_index >= waves.size() - 1
+	_open_draft()
+
+
+func _start_boss() -> void:
+	_phase = "boss"
+	_pending_spawns.clear()
+	_boss = null
+	_boss_pending = true
+	_timer = float(_boss_data.get("intro_delay", 1.4))
+
+
+func _spawn_boss() -> void:
+	_boss_pending = false
+	if _enemy_parent == null:
+		return
+	if not ResourceLoader.exists(BOSS_SCRIPT_PATH):
+		push_error("survival: missing boss script " + BOSS_SCRIPT_PATH)
+		return
+	var blockers: Array[Dictionary] = []
+	for obstacle: Dictionary in _arena_data.get("obstacles", []):
+		if String(obstacle.get("kind", "building")) != "building":
+			continue
+		var obstacle_position: Array = obstacle["position"]
+		var obstacle_size: Array = obstacle["size"]
+		blockers.append({
+			"center": Vector3(float(obstacle_position[0]), 0.0, float(obstacle_position[2])),
+			"radius": maxf(float(obstacle_size[0]), float(obstacle_size[2])) * 0.5 * 1.4142 + 0.8,
+		})
+	var boss := VoidBeast.new()
+	boss.name = "VoidBeast"
+	boss.enemy_type = "void_beast"
+	boss.target = _hero
+	boss.hero_target = _hero
+	var arena_size: Array = _arena_data.get("size", [40.0, 1.0, 40.0])
+	boss.configure_arena(Vector3(float(arena_size[0]), float(arena_size[1]), float(arena_size[2])), blockers)
+	boss.set_summon_callback(Callable(self, "_spawn_boss_add"))
+	_enemy_parent.add_child(boss)
+	var spawn: Array = _boss_data.get("spawn_position", [0.0, 0.05, -1.5])
+	boss.global_position = Vector3(float(spawn[0]), float(spawn[1]), float(spawn[2]))
+	_boss = boss
+
+
+func _spawn_boss_add(type_name: String, position: Vector3) -> void:
+	var script_path: String = String(ENEMY_SCRIPTS.get(type_name, ""))
+	if script_path == "" or not ResourceLoader.exists(script_path) or _enemy_parent == null:
+		return
+	var script: GDScript = load(script_path) as GDScript
+	var enemy: Enemy = script.new() as Enemy
+	enemy.enemy_type = type_name
+	enemy.target = _hero
+	enemy.hero_target = _hero
+	_enemy_parent.add_child(enemy)
+	enemy.global_position = position
+
+
+func _on_boss_defeated() -> void:
+	if _phase == "victory" or _phase == "defeat":
+		return
+	_boss = null
+	_boss_pending = false
+	_clear_boss_adds()
+	_win("Void Beast vanquished")
+
+
+func _clear_boss_adds() -> void:
+	_pending_spawns.clear()
+	if is_inside_tree():
+		for enemy in get_tree().get_nodes_in_group("enemies"):
+			if enemy is VoidBeast:
+				continue
+			enemy.queue_free()
+	_enemies_alive = 0
 
 
 func _open_draft() -> void:
@@ -388,25 +494,31 @@ func _finish_draft() -> void:
 	if _draft_ui != null:
 		_draft_ui.hide_all()
 	EventBus.instance.draft_closed.emit()
-	_enter_intermission(float(_waves_data.get("intermission", 3.0)))
+	if _boss_after_draft:
+		_boss_after_draft = false
+		_start_boss()
+	else:
+		_enter_intermission(float(_waves_data.get("intermission", 3.0)))
 
 
-func _win() -> void:
+func _win(subtitle: String = "") -> void:
 	if _phase == "victory" or _phase == "defeat":
 		return
 	_phase = "victory"
 	_record_daily(true)
 	EventBus.instance.game_finished.emit(true)
-	_overlay.show_result(true, "All %d waves cleared" % get_wave_total())
+	var message: String = subtitle if subtitle != "" else "All %d waves cleared" % get_wave_total()
+	_overlay.show_result(true, message)
 
 
 func _lose() -> void:
 	if _phase == "victory" or _phase == "defeat":
 		return
+	var boss_fight: bool = _phase == "boss"
 	_phase = "defeat"
 	_record_daily(false)
 	EventBus.instance.game_finished.emit(false)
-	_overlay.show_result(false, "The horde overwhelmed you")
+	_overlay.show_result(false, "The Void Beast claimed you" if boss_fight else "The horde overwhelmed you")
 
 
 func _record_daily(victory: bool) -> void:
@@ -419,6 +531,10 @@ func _on_enemy_spawned(_enemy: Node) -> void:
 
 
 func _on_combatant_died(actor: Node) -> void:
+	if actor is VoidBeast:
+		_enemies_alive = maxi(0, _enemies_alive - 1)
+		_on_boss_defeated()
+		return
 	if actor is Enemy:
 		_enemies_alive = maxi(0, _enemies_alive - 1)
 

@@ -1,25 +1,22 @@
 # Status
-Tasks: T00-T08 complete. Next: T09 (see prompts/TASKS.md).
+Tasks: T00-T09 complete. Next: T10 UI (prompts/TASKS.md).
 
-## Done (T08 Look)
-- Shared toon shader (2 light bands, rim, emission) + inverted-hull outline (`assets/shaders/`), built through `src/fx/toon_factory.gd`. Applied to heroes, enemies, dummy, arena, skyline.
-- CC0 rigged heroes: Quaternius Universal Animation Library (`assets/characters/quaternius/AnimationLibrary.glb`, 46 clips) mannequin body via `src/actors/hero_visual.gd`; clips mapped per ability in `data/heroes.json` ("anim"), locomotion/jump/roll/death switching, hint/attack one-shots.
-- Hero designs with costume parts attached through BoneAttachment3D and silhouette check (`tools/silhouette_check.gd`): Volt tall zigzag arc hair + pulsing boombox battery; Titan wide shoulders + traffic-cone crown + wrecking ball and chain; Phantom cracked porcelain mask + trailing scarf + glitching pixel half.
-- Neo Earth map (`src/fx/neo_earth_map.gd`, data in `data/arena.json`): night sky shader with stars/planet glow, fog, 23 neon-window towers, 9 neon strips, 3 Bungee signs (NEO EARTH, SECTOR 07, LAST STAND), emblem rings, neon barriers + corner posts, window-lit city blocks.
-- Enemies and dummy restyled dark + warning colour with outlines; hit flash on toon materials.
-- Screen-crack ultimate rewritten: 4 impacts, cracks + branches, rift wedges showing "another dimension" (hero colour + Fracture + rift purple), darkening overlay; tinted per hero in main. Per-hero ultimate SFX added (ultimate_charge, ultimate_shadow); AudioManager picks by hero.
-- Fonts/theme: Bungee + Chakra Petch (OFL) in `assets/fonts/`; `src/ui/ui_theme.gd` builds one Theme; titles Bungee, HUD/body Chakra Petch, HUD names bold.
-- Tests: `tests/test_look.gd` (8); total 86. Credits updated in `ASSETS.md`; unused downloaded character files pruned.
-- Screenshots: artifacts/t08_map.png, t08_hero_volt|titan|phantom.png, t08_crack.png, t08_enemies.png, t08_titan_slam.png, t08_phantom_blink.png, t08_silhouette_volt|titan|phantom.png.
+## Done (T09 Void Beast)
+- data/boss.json: Void Beast (750 HP), 4 phase thresholds [1, .75, .5, .25], phase colours/names, cycles per phase, and 3 telegraphed attacks: ground_strikes (sequence of circles under/around the hero), summon (warning spots -> shards/spitters, capped adds), energy_zones (telegraphed lingering circles that tick while the hero stands in them); enraged variants (more, faster, shorter warnings, quicker recovery).
+- src/actors/void_beast.gd (extends Enemy): stalk/strafe hover, phase switching on HP (events on EventBus), scheduled hazards that only damage on resolve, hazard/body-blocker safe points, ignores decoys, immune to stun/knockback, clears all hazards on death; dark void design with phase-coloured horns, eyes, maw, core, claws, ribs, rune ring + shards (toon + outlines).
+- Survival: upgrade draft after each of waves 1-5, then boss intro ("THE VOID BEAST AWAKENS"), boss fight, summoned adds, boss death clears adds/hazards and wins ("Void Beast vanquished"); defeat in the boss phase uses "The Void Beast claimed you"; restart/daily flows reset the boss; input accepted during the boss phase.
+- src/ui/boss_bar.gd: top-centre boss health bar (Bungee name, phase/attack/ENRAGED label, phase tick markers, enrage glow, phase flash); HUD shows/hides it via new EventBus boss_spawned/boss_phase_changed/boss_defeated signals, wave label switches to FINAL BOSS, hostile label shows boss phase/attack name.
+- WarningShape.set_active_look() so live energy zones read brighter than their telegraph; EventBus signals; ResultOverlay.get_subtitle_text(); minor boss bar layout fix.
+- Tests: new tests/test_boss.gd (10); updated test_survival/test_upgrades win loops for the boss; total 96 passing.
+- Screenshots: artifacts/t09_boss_strikes.png, t09_boss_summon.png, t09_boss_zones.png, t09_boss_enraged.png.
 
 ## Verify
 - godot --headless --path . --import
 - godot --headless --path . --script tests/run_tests.gd
-- godot --path . --windowed --resolution 1280x720   (or `-- --hero=titan`)
+- godot --path . --windowed --resolution 1280x720   (play 5 waves + drafts, or `-- --hero=titan`)
 
 ## Known
-- Costume parts are rigid primitives on the CC0 rig (no skinned hero-specific costumes); clips are generic (no bespoke ability animations, no facial/mood changes, Volt's "neon skeleton" not a separate mesh; Blink trail is the only afterimage).
-- City props are self-made primitives + shaders (no CC0 city kit imported); planet is often hidden by the default skyline framing.
-- Enemy silhouettes are still capsules/shapes with toon + outlines (no skeletal animation).
-- UI theme/typography only; slanted shard buttons and 2400x1080 check wait for T10. Screenshots at 1280x720.
-- Windowed previews used `--rendering-driver opengl3` (Metal windowed still hangs here); headless suite unaffected.
+- Boss reuses existing combat feedback/audio (no bespoke boss music, roar or attack stings); intro is a 1.4 s delay + phase text, not a cutscene.
+- Boss is intentionally immune to stun/knockback and ignores Phantom's decoy (phases always play out); no per-attack damage scaling with player upgrades.
+- Boss HP/attack timings are data-tuned but only test-driven, not playtested with players; summons reuse existing enemy AI.
+- Windowed previews used `--rendering-driver opengl3` (Metal windowed still hangs here); screenshots staged via a temporary preview script.
