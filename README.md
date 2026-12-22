@@ -9,13 +9,13 @@ Built with Godot 4.8. Windows and Android.
 
 ## Where to play
 
-| Platform | File | Notes |
+| Platform | Download | Notes |
 |---|---|---|
-| Windows 10/11 (64-bit) | `build/windows/MultiverseTheLastStand.exe` + `.pck` | Keep both files together in one folder. Unsigned build: if SmartScreen warns, choose **More info → Run anyway**. |
-| Android 7.0+ (arm64) | `build/android/multiverse-debug.apk` | Debug-signed build; allow "install unknown apps" for your file manager, then tap the APK. |
-| From source | see [docs/BUILD.md](docs/BUILD.md) | `tools/export_windows.sh`, `tools/export_android.sh` (Android setup: [docs/ANDROID_SETUP.md](docs/ANDROID_SETUP.md)). |
+| **Android 7.0+ (arm64)** | [**multiverse-debug.apk**](https://github.com/klrajput/multiverse-the-last-stand/releases/latest) | Debug-signed APK. Allow "install unknown apps" for your browser/file manager, then tap the downloaded APK to install. |
+| **Windows 10/11 (64-bit)** | [**MultiverseTheLastStand-windows-x86_64.zip**](https://github.com/klrajput/multiverse-the-last-stand/releases/latest) | Unzip, keep `MultiverseTheLastStand.exe` and `.pck` together, run the exe. Unsigned: if SmartScreen warns, choose **More info → Run anyway**. |
+| From source | [docs/BUILD.md](docs/BUILD.md) | `tools/export_windows.sh` / `tools/export_android.sh` ([Android setup](docs/ANDROID_SETUP.md)). |
 
-Builds are produced locally into the git-ignored `build/` folder; the game needs no account, no internet connection and no installer.
+**Downloads are on the [Releases page](https://github.com/klrajput/multiverse-the-last-stand/releases/latest).** Builds are not committed to git (`build/` is ignored); the release assets are the playable files. The game needs no account, no internet connection and no installer.
 
 ## Modes
 
